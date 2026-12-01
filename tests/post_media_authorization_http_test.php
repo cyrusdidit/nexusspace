@@ -113,6 +113,18 @@ try {
     checkPostMediaTest($status === 206 && $body === 'temp' && stripos($headers, 'Content-Range: bytes 0-3/' . strlen($payload)) !== false,
         'Video style byte range requests receive a bounded partial response.');
 
+    $statement = mysqli_prepare($conn, 'DELETE FROM friends WHERE user_id = ? AND friend_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $ids[1], $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status] = requestPostMediaTest($cookies[1], $url);
+    checkPostMediaTest($status === 404, 'A one-sided friendship row cannot grant friends-only media access.');
+
+    $statement = mysqli_prepare($conn, 'INSERT INTO friends (user_id, friend_id) VALUES (?, ?)');
+    mysqli_stmt_bind_param($statement, 'ii', $ids[1], $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+
     $statement = mysqli_prepare($conn, 'INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)');
     mysqli_stmt_bind_param($statement, 'ii', $ids[1], $ids[0]);
     mysqli_stmt_execute($statement);

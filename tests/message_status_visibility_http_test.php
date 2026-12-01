@@ -99,6 +99,36 @@ try {
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
 
+    $notificationKey = 'message_auth_test:' . $suffix;
+    $statement = mysqli_prepare($conn, "INSERT INTO notifications (recipient_id, actor_id, type, entity_id, dedupe_key) VALUES (?, ?, 'message', 1, ?)");
+    mysqli_stmt_bind_param($statement, 'iis', $viewerId, $targetId, $notificationKey);
+    mysqli_stmt_execute($statement);
+    $messageNotificationId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($statement);
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/notifications.php');
+    $notificationData = json_decode($body, true);
+    checkMessageVisibilityTest($status === 200 && in_array($messageNotificationId, array_column($notificationData['notifications'] ?? [], 'id'), true), 'Mutual friends can see message notifications.');
+
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/message-updates.php');
+    $messageUpdates = json_decode($body, true);
+    checkMessageVisibilityTest($status === 200 && ($messageUpdates['totalUnread'] ?? -1) === 0, 'Mutual-friend message polling returns a valid unread summary.');
+
+    $statement = mysqli_prepare($conn, 'DELETE FROM friends WHERE user_id = ? AND friend_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $targetId, $viewerId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/notifications.php');
+    $notificationData = json_decode($body, true);
+    checkMessageVisibilityTest($status === 200 && !in_array($messageNotificationId, array_column($notificationData['notifications'] ?? [], 'id'), true) && ($notificationData['unreadTotal'] ?? -1) === 0, 'Message notifications and unread count disappear when mutual friendship ends.');
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/message-updates.php');
+    $messageUpdates = json_decode($body, true);
+    checkMessageVisibilityTest($status === 200 && ($messageUpdates['latestIncomingId'] ?? -1) === 0 && ($messageUpdates['senders'] ?? null) === [], 'Message polling omits data when mutual friendship ends.');
+
+    $statement = mysqli_prepare($conn, 'INSERT INTO friends (user_id, friend_id) VALUES (?, ?)');
+    mysqli_stmt_bind_param($statement, 'ii', $targetId, $viewerId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+
     $privateStatus = 'private-status-' . $suffix;
     $statement = mysqli_prepare($conn, "UPDATE users SET status_text = ?, custom_status_audience = 'none' WHERE id = ?");
     mysqli_stmt_bind_param($statement, 'si', $privateStatus, $targetId);

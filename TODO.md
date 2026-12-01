@@ -9,6 +9,12 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [ ] Test public/friends/private audiences and blocking across feeds, comments, search, messages, notifications, previews, and activity endpoints.
 - [x] Blocking now severs friendship and pending requests, removes pair notifications, and requires a new request after unblock.
 - [x] Recheck friendship and block state in the message insert itself; hide unread polling data from non-friends.
+- [x] Reject unknown Messages actions and recheck friendship and blocks in message edits, deletes, read updates, and nickname changes.
+- [x] Require reciprocal friendship for message lists, typing updates, sends, and unread polling.
+- [x] Require reciprocal friendship for friends-only posts, media, comment creation, profile friend state, and friends-only activity; recheck profile blocks before loading posts and friend lists.
+- [x] Validate and lock current mutual, unblocked friendships before saving Top 8 pins.
+- [x] Limit the friend-request feed to pending requests and hide notifications linked to removed or inaccessible posts.
+- [x] Hide message notifications and their unread count when mutual friendship ends.
 - [x] Recheck post visibility and block state atomically when adding comments and replies.
 - [x] Recheck block state under account locks before friend-request actions.
 - [x] Add CSRF protection to login and registration; change logout and integration connection starts to protected POST forms.
@@ -30,10 +36,17 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Add rate limits for messages, friend requests, comments, post media uploads, and Spotify song requests.
 - [x] Limit profile picture and user background image uploads per account.
 - [x] Add per-account rate limits for Spotify and Steam activity refresh endpoints.
+- [x] Rate-limit profile activity polling per viewer to cap server-side Steam refresh work.
+- [x] Rate-limit profile presence polling per account while allowing the normal 15-second refresh interval.
+- [x] Rate-limit post refresh requests per account while allowing normal 1.5-second polling.
+- [x] Rate-limit Messages unread and cursor polling per account while allowing normal three-second polling.
 - [x] Apply the pending 20261104–20261112 schema migrations to the local database; browser behavior still needs verification.
 - [ ] Audit custom HTML/CSS sanitization for stored XSS, unsafe URLs, SVG/MathML, attributes, CSS escapes, and styles escaping the profile. Decide whether to replace the custom sanitizer with a maintained library; the original plan names HTML Purifier.
 - [x] Block parser-sensitive raw-text and embedded elements from profile templates to reduce browser/parser interpretation differences.
+- [x] Prevent profile-template markup from reusing the sanitizer wrapper ID to bypass blocked-element removal.
 - [x] Validate profile-template resource URLs and remove unparsed `srcset` and link-ping attributes.
+- [x] Reject protocol-relative and backslash-based external URLs in profile templates.
+- [x] Keep user-selected profile style colors limited to validated six-digit hexadecimal values.
 - [x] Block non-static CSS positioning, including values supplied through CSS variables, to keep custom styles inside the profile layout.
 - [x] Block custom SVG/MathML markup, namespaced attributes, unsafe URL schemes, and CSS escape obfuscation.
 - [ ] Audit output escaping and SQL queries throughout the app; retain prepared statements for user-controlled values.

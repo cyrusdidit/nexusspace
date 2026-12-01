@@ -569,24 +569,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     } elseif (!is_array($slots) || count($slots) !== 8) {
         $topEightError = 'Choose up to eight friends.';
     } else {
-        $statement = mysqli_prepare($conn, 'SELECT friend_id FROM friends WHERE user_id = ?');
-        mysqli_stmt_bind_param($statement, 'i', $currentUserId);
-        mysqli_stmt_execute($statement);
-        $allowedFriendIds = array_map('intval', array_column(mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC), 'friend_id'));
-        mysqli_stmt_close($statement);
-        $chosen = [];
-        foreach (array_values($slots) as $position => $value) {
-            if ($value === '') continue;
-            $friendId = filter_var($value, FILTER_VALIDATE_INT);
-            if (!$friendId || !in_array($friendId, $allowedFriendIds, true) || in_array($friendId, $chosen, true)) {
-                $topEightError = 'Your Top 8 can only contain each friend once.';
-                break;
+        mysqli_begin_transaction($conn);
+        try {
+            $statement = mysqli_prepare($conn, 'SELECT f.friend_id FROM friends f JOIN friends reciprocal ON reciprocal.user_id = f.friend_id AND reciprocal.friend_id = f.user_id WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = f.friend_id) OR (b.blocker_id = f.friend_id AND b.blocked_id = ?)) FOR UPDATE');
+            mysqli_stmt_bind_param($statement, 'iii', $currentUserId, $currentUserId, $currentUserId);
+            mysqli_stmt_execute($statement);
+            $allowedFriendIds = array_map('intval', array_column(mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC), 'friend_id'));
+            mysqli_stmt_close($statement);
+            $chosen = [];
+            foreach (array_values($slots) as $position => $value) {
+                if ($value === '') continue;
+                $friendId = filter_var($value, FILTER_VALIDATE_INT);
+                if (!$friendId || !in_array($friendId, $allowedFriendIds, true) || in_array($friendId, $chosen, true)) {
+                    $topEightError = 'Your Top 8 can only contain each friend once.';
+                    break;
+                }
+                $chosen[$position + 1] = $friendId;
             }
-            $chosen[$position + 1] = $friendId;
-        }
-        if ($topEightError === '') {
-            mysqli_begin_transaction($conn);
-            try {
+            if ($topEightError !== '') {
+                mysqli_rollback($conn);
+            } else {
                 $clear = mysqli_prepare($conn, 'UPDATE friends SET top_eight_position = NULL WHERE user_id = ?');
                 mysqli_stmt_bind_param($clear, 'i', $currentUserId);
                 mysqli_stmt_execute($clear);
@@ -600,16 +602,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                 mysqli_commit($conn);
                 header('Location: profile.php?id=' . $currentUserId);
                 exit;
-            } catch (Throwable $exception) {
-                mysqli_rollback($conn);
-                $topEightError = 'Could not save your Top 8. Please try again.';
             }
+        } catch (Throwable $exception) {
+            mysqli_rollback($conn);
+            $topEightError = 'Could not save your Top 8. Please try again.';
         }
     }
 }
 
 $readFriendState = static function () use ($conn, $currentUserId, $userId): string {
-    $statement = mysqli_prepare($conn, 'SELECT id FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?) LIMIT 1');
+    $statement = mysqli_prepare($conn, 'SELECT f.id FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?) LIMIT 1');
     mysqli_stmt_bind_param($statement, 'iiii', $currentUserId, $userId, $userId, $currentUserId);
     mysqli_stmt_execute($statement);
     $isFriend = mysqli_num_rows(mysqli_stmt_get_result($statement)) > 0;
@@ -622,7 +624,7 @@ $readFriendState = static function () use ($conn, $currentUserId, $userId): stri
     $request = mysqli_fetch_assoc(mysqli_stmt_get_result($statement));
     mysqli_stmt_close($statement);
     if (!$request) return 'none';
-    if ($request['status'] === 'accepted') return 'friends';
+    if ($request['status'] === 'accepted') return 'none';
     return (int) $request['sender_id'] === $currentUserId ? 'sent' : 'received';
 };
 
@@ -763,8 +765,8 @@ $topFriends = [];
 $allFriends = [];
 $profileHasMorePosts = false;
 if ($user) {
-    $statement = mysqli_prepare($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.visibility, p.created_at, p.edited_at, p.pinned_at, (SELECT COUNT(*) FROM posts pinned WHERE pinned.user_id = p.user_id AND pinned.pinned_at IS NOT NULL AND pinned.admin_removed_at IS NULL) AS pinned_post_count FROM posts p WHERE p.user_id = ? AND p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE (f.user_id = ? AND f.friend_id = p.user_id) OR (f.friend_id = ? AND f.user_id = p.user_id))) ORDER BY p.pinned_at IS NULL ASC, p.pinned_at ASC, p.created_at DESC, p.id DESC LIMIT 51");
-    mysqli_stmt_bind_param($statement, 'iiii', $userId, $currentUserId, $currentUserId, $currentUserId);
+    $statement = mysqli_prepare($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.visibility, p.created_at, p.edited_at, p.pinned_at, (SELECT COUNT(*) FROM posts pinned WHERE pinned.user_id = p.user_id AND pinned.pinned_at IS NOT NULL AND pinned.admin_removed_at IS NULL) AS pinned_post_count FROM posts p WHERE p.user_id = ? AND p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) ORDER BY p.pinned_at IS NULL ASC, p.pinned_at ASC, p.created_at DESC, p.id DESC LIMIT 51");
+    mysqli_stmt_bind_param($statement, 'iiiiii', $userId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId);
     mysqli_stmt_execute($statement);
     $profilePosts = mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC);
     mysqli_stmt_close($statement);
@@ -772,8 +774,8 @@ if ($user) {
     if ($profileHasMorePosts) array_pop($profilePosts);
     attachPostMedia($profilePosts, loadPostMedia($conn, array_column($profilePosts, 'id')));
     $postInteractions = loadPostInteractions($conn, array_column($profilePosts, 'id'), $currentUserId);
-    $statement = mysqli_prepare($conn, "SELECT u.id, u.username, u.avatar_path, f.top_eight_position, GREATEST(f.created_at, COALESCE(MAX(m.created_at), f.created_at)) AS last_interaction_at FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN messages m ON ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) GROUP BY u.id, u.username, u.avatar_path, f.top_eight_position, f.created_at ORDER BY CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN 0 ELSE 1 END, CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN f.top_eight_position ELSE NULL END, last_interaction_at DESC, u.username, u.id");
-    mysqli_stmt_bind_param($statement, 'iiiii', $userId, $userId, $userId, $currentUserId, $currentUserId);
+    $statement = mysqli_prepare($conn, "SELECT u.id, u.username, u.avatar_path, f.top_eight_position, GREATEST(f.created_at, COALESCE(MAX(m.created_at), f.created_at)) AS last_interaction_at FROM friends f JOIN users u ON u.id = f.friend_id LEFT JOIN messages m ON ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL WHERE f.user_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = u.id AND reciprocal.friend_id = f.user_id) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks profile_block WHERE (profile_block.blocker_id = ? AND profile_block.blocked_id = f.user_id) OR (profile_block.blocker_id = f.user_id AND profile_block.blocked_id = ?)) GROUP BY u.id, u.username, u.avatar_path, f.top_eight_position, f.created_at ORDER BY CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN 0 ELSE 1 END, CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN f.top_eight_position ELSE NULL END, last_interaction_at DESC, u.username, u.id");
+    mysqli_stmt_bind_param($statement, 'iiiiiii', $userId, $userId, $userId, $currentUserId, $currentUserId, $currentUserId, $userId);
     mysqli_stmt_execute($statement);
     $allFriends = mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC);
     $topFriends = array_values(array_filter($allFriends, static fn (array $friend): bool => (int) ($friend['top_eight_position'] ?? 0) >= 1 && (int) $friend['top_eight_position'] <= 8));

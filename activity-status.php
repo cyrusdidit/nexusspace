@@ -14,8 +14,16 @@ if (!isset($_SESSION['user_id'])) {
 
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/activity.php';
+require_once __DIR__ . '/includes/rate_limit.php';
 
 $currentUserId = (int) $_SESSION['user_id'];
+if (!consumeSecurityRateLimit($conn, 'activity_status', (string) $currentUserId, 120, 60)) {
+    header('Retry-After: 60');
+    http_response_code(429);
+    echo json_encode(['error' => 'Profile presence refresh is temporarily limited.']);
+    exit;
+}
+
 $userId = filter_var($_GET['user'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
 if (!$userId) {
     http_response_code(422);

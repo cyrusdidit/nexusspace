@@ -70,7 +70,7 @@ $viewer = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: ['username' 
 mysqli_stmt_close($statement);
 
 $selectedId = filter_var($_GET['user'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
-$statement = mysqli_prepare($conn, 'SELECT u.id, u.username, u.avatar_path, u.status_text, u.custom_status_audience, u.activity_state, u.last_active_at, TIMESTAMPDIFF(SECOND, u.last_active_at, NOW()) AS activity_age_seconds, (SELECT f.nickname FROM friends f WHERE f.user_id = ? AND f.friend_id = u.id LIMIT 1) AS nickname, (SELECT f.messages_pinned_at FROM friends f WHERE f.user_id = ? AND f.friend_id = u.id LIMIT 1) AS messages_pinned_at, latest_message.sender_id AS last_sender_id, latest_message.content AS last_message, latest_message.created_at AS last_message_at, (SELECT COUNT(*) FROM messages unread WHERE unread.sender_id = u.id AND unread.receiver_id = ? AND unread.is_read = 0 AND unread.deleted_at IS NULL) AS unread_count FROM users u LEFT JOIN messages latest_message ON latest_message.id = (SELECT m.id FROM messages m WHERE ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL ORDER BY m.id DESC LIMIT 1) WHERE u.id <> ? AND EXISTS (SELECT 1 FROM friends f WHERE (f.user_id = ? AND f.friend_id = u.id) OR (f.friend_id = ? AND f.user_id = u.id)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) ORDER BY messages_pinned_at IS NULL, messages_pinned_at, latest_message.created_at IS NULL, latest_message.created_at DESC, u.username, u.id');
+$statement = mysqli_prepare($conn, 'SELECT u.id, u.username, u.avatar_path, u.status_text, u.custom_status_audience, u.activity_state, u.last_active_at, TIMESTAMPDIFF(SECOND, u.last_active_at, NOW()) AS activity_age_seconds, (SELECT f.nickname FROM friends f WHERE f.user_id = ? AND f.friend_id = u.id LIMIT 1) AS nickname, (SELECT f.messages_pinned_at FROM friends f WHERE f.user_id = ? AND f.friend_id = u.id LIMIT 1) AS messages_pinned_at, latest_message.sender_id AS last_sender_id, latest_message.content AS last_message, latest_message.created_at AS last_message_at, (SELECT COUNT(*) FROM messages unread WHERE unread.sender_id = u.id AND unread.receiver_id = ? AND unread.is_read = 0 AND unread.deleted_at IS NULL) AS unread_count FROM users u LEFT JOIN messages latest_message ON latest_message.id = (SELECT m.id FROM messages m WHERE ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL ORDER BY m.id DESC LIMIT 1) WHERE u.id <> ? AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = u.id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = u.id AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) ORDER BY messages_pinned_at IS NULL, messages_pinned_at, latest_message.created_at IS NULL, latest_message.created_at DESC, u.username, u.id');
 mysqli_stmt_bind_param($statement, 'iiiiiiiiii', $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId, $currentUserId);
 mysqli_stmt_execute($statement);
 $friends = mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC);
@@ -117,7 +117,9 @@ if (isset($_GET['user']) && !$selectedFriend) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $submittedToken = $_POST['token'] ?? '';
-    $action = $_POST['action'] ?? '';
+    $action = !array_key_exists('action', $_POST)
+        ? ''
+        : (is_string($_POST['action']) ? $_POST['action'] : '__invalid__');
     if (!is_string($submittedToken) || !hash_equals($token, $submittedToken)) {
         http_response_code(403);
         if (in_array($action, ['copy_messages_background', 'update_messages_background', 'remove_messages_background_image', 'reset_messages_background'], true)) {
@@ -199,7 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['ok' => false, 'error' => 'Typing updates are temporarily limited.']);
                 exit;
             }
-            $statement = mysqli_prepare($conn, 'INSERT INTO message_typing (sender_id, receiver_id, client_key, updated_at) SELECT ?, ?, ?, UTC_TIMESTAMP(6) WHERE EXISTS (SELECT 1 FROM friends f WHERE (f.user_id = ? AND f.friend_id = ?) OR (f.user_id = ? AND f.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?)) ON DUPLICATE KEY UPDATE updated_at = UTC_TIMESTAMP(6)');
+            $statement = mysqli_prepare($conn, 'INSERT INTO message_typing (sender_id, receiver_id, client_key, updated_at) SELECT ?, ?, ?, UTC_TIMESTAMP(6) WHERE EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?)) ON DUPLICATE KEY UPDATE updated_at = UTC_TIMESTAMP(6)');
             mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $clientKey, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             $typingSaved = mysqli_stmt_affected_rows($statement) > 0;
@@ -339,8 +341,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Use 50 characters or fewer.';
         } else {
-            $statement = mysqli_prepare($conn, "UPDATE friends SET nickname = NULLIF(?, '') WHERE user_id = ? AND friend_id = ?");
-            mysqli_stmt_bind_param($statement, 'sii', $nickname, $currentUserId, $selectedId);
+            $statement = mysqli_prepare($conn, "UPDATE friends f JOIN friends reciprocal ON reciprocal.user_id = f.friend_id AND reciprocal.friend_id = f.user_id SET f.nickname = NULLIF(?, '') WHERE f.user_id = ? AND f.friend_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))");
+            mysqli_stmt_bind_param($statement, 'siiiiii', $nickname, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             mysqli_stmt_close($statement);
             $displayName = $nickname !== '' ? $nickname : $selectedFriend['username'];
@@ -359,8 +361,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Enter a message of 1â€“2000 characters.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET content = ?, edited_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL');
-            mysqli_stmt_bind_param($statement, 'siii', $messageContent, $messageId, $currentUserId, $selectedId);
+            $statement = mysqli_prepare($conn, 'UPDATE messages SET content = ?, edited_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+            mysqli_stmt_bind_param($statement, 'siiiiiiiiiii', $messageContent, $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             $updated = mysqli_stmt_affected_rows($statement);
             mysqli_stmt_close($statement);
@@ -381,8 +383,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Choose a valid message.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL');
-            mysqli_stmt_bind_param($statement, 'iii', $messageId, $currentUserId, $selectedId);
+            $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+            mysqli_stmt_bind_param($statement, 'iiiiiiiiiii', $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             $deleted = mysqli_stmt_affected_rows($statement);
             mysqli_stmt_close($statement);
@@ -405,14 +407,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Invalid message range.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET is_read = 1 WHERE sender_id = ? AND receiver_id = ? AND id BETWEEN ? AND ? AND deleted_at IS NULL');
-            mysqli_stmt_bind_param($statement, 'iiii', $selectedId, $currentUserId, $first, $last);
+            $statement = mysqli_prepare($conn, 'UPDATE messages SET is_read = 1 WHERE sender_id = ? AND receiver_id = ? AND id BETWEEN ? AND ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+            mysqli_stmt_bind_param($statement, 'iiiiiiiiiiii', $selectedId, $currentUserId, $first, $last, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             mysqli_stmt_close($statement);
             markMessageNotificationsRead($conn, $currentUserId, $selectedId, (int) $first, (int) $last);
             if ($isJson) { echo json_encode(['ok' => true]); exit; }
         }
-    } else {
+    } elseif ($action === '') {
         $content = is_string($_POST['content'] ?? null) ? trim($_POST['content']) : '';
         $length = preg_match_all('/./us', $content);
         if ($content === '' || $length === false || $length > 2000) {
@@ -422,7 +424,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(429);
             $error = 'You have sent a lot of messages recently. Wait a little while, then try again.';
         } else {
-            $statement = mysqli_prepare($conn, 'INSERT INTO messages (sender_id, receiver_id, content) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friends f WHERE (f.user_id = ? AND f.friend_id = ?) OR (f.user_id = ? AND f.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+            $statement = mysqli_prepare($conn, 'INSERT INTO messages (sender_id, receiver_id, content) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
             mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $content, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             $messageSent = mysqli_stmt_affected_rows($statement) === 1;
@@ -448,6 +450,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
         }
+    } else {
+        http_response_code(422);
+        $error = 'Choose a valid Messages action.';
     }
 }
 

@@ -18,6 +18,10 @@ $unsafeTemplate = <<<'HTML'
 HTML;
 $safeTemplate = sanitizeProfileTemplate($unsafeTemplate);
 $assert(!str_contains(strtolower($safeTemplate), '<script'), 'Script elements must be removed.');
+$forgedRootTemplate = sanitizeProfileTemplate('<script id="profile-template-root">alert(1)</script>{{bio}}');
+$assert(!str_contains(strtolower($forgedRootTemplate), '<script'), 'User markup cannot reuse the sanitizer root ID to preserve blocked elements.');
+$assert(!str_contains(sanitizeProfileTemplate('<img src="//tracker.example/image.png">'), 'tracker.example'), 'Protocol-relative external resource URLs must be removed.');
+$assert(!str_contains(sanitizeProfileTemplate('<img src="\\\\tracker.example\\image.png">'), 'tracker.example'), 'Backslash-based external resource URLs must be removed.');
 $assert(!preg_match('/\s(?:id|data-[a-z0-9_-]+|onclick|style)\s*=/i', $safeTemplate), 'IDs, data hooks, event handlers, and inline styles must be removed.');
 $assert(!str_contains(strtolower($safeTemplate), 'javascript:'), 'JavaScript links must be removed.');
 $assert(substr_count($safeTemplate, '{{profile_header}}') === 1, 'Functional placeholders must not be duplicated.');
@@ -48,10 +52,16 @@ $assert(($settings['post.title']['font_size'] ?? null) === 72, 'Simple numeric s
 $assert(($settings['post.title']['text_color'] ?? null) === '#abcdef', 'Simple colors must be normalized.');
 $assert(!isset($settings['unknown.target']), 'Unknown style targets must be discarded.');
 $assert(str_contains(renderProfileSimpleCss($settings, 999), '--profile-sidebar-width: 520px'), 'Sidebar width must be clamped in rendered CSS.');
+$unsafeColors = normalizeProfileSimpleSettings(['post.title' => [
+    'text_color' => 'red; background-image: url(https://attacker.example/x)',
+    'background_color' => '#12345678',
+    'border_color' => '#12zz56',
+]]);
+$assert(!isset($unsafeColors['post.title']), 'Non-hex color values must not enter generated profile CSS.');
 
 if ($failures) {
     fwrite(STDERR, "Profile customization security tests failed:\n- " . implode("\n- ", $failures) . "\n");
     exit(1);
 }
 
-echo "Profile customization security tests passed (" . 16 . " assertions).\n";
+echo "Profile customization security tests passed (" . (16 + 4) . " assertions).\n";

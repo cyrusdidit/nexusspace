@@ -352,6 +352,9 @@ function sanitizeProfileTemplate(string $templateHtml): string
     libxml_clear_errors();
     libxml_use_internal_errors($previousErrors);
 
+    $root = (new DOMXPath($document))->query('//*[@id="profile-template-root"]')->item(0);
+    if (!$root) return '';
+
     $blockedElements = [
         'applet', 'base', 'button', 'embed', 'form', 'frame', 'frameset', 'iframe', 'input', 'link', 'math', 'meta',
         'noembed', 'noframes', 'noscript', 'object', 'option', 'plaintext', 'portal', 'script', 'select', 'slot',
@@ -360,7 +363,8 @@ function sanitizeProfileTemplate(string $templateHtml): string
     $elements = [];
     foreach ($document->getElementsByTagName('*') as $element) $elements[] = $element;
     foreach ($elements as $element) {
-        if ($element->getAttribute('id') !== 'profile-template-root' && in_array(strtolower($element->tagName), $blockedElements, true)) {
+        $isSanitizerRoot = $element->isSameNode($root);
+        if (!$isSanitizerRoot && in_array(strtolower($element->tagName), $blockedElements, true)) {
             $element->parentNode?->removeChild($element);
             continue;
         }
@@ -369,7 +373,7 @@ function sanitizeProfileTemplate(string $templateHtml): string
         foreach ($attributes as $attributeName) {
             $lowerName = strtolower($attributeName);
             $value = $element->getAttribute($attributeName);
-            if ($lowerName === 'id' && $value === 'profile-template-root') continue;
+            if ($isSanitizerRoot && $lowerName === 'id' && $value === 'profile-template-root') continue;
             if (str_starts_with($lowerName, 'on') || str_starts_with($lowerName, 'data-') || in_array($lowerName, ['autoplay', 'id', 'formaction', 'ping', 'srcdoc', 'srcset', 'style'], true) || str_contains($lowerName, ':') || str_contains($value, '{{')) {
                 $element->removeAttribute($attributeName);
                 continue;
@@ -384,8 +388,6 @@ function sanitizeProfileTemplate(string $templateHtml): string
         }
     }
 
-    $root = (new DOMXPath($document))->query('//*[@id="profile-template-root"]')->item(0);
-    if (!$root) return '';
     $safeHtml = '';
     foreach ($root->childNodes as $child) $safeHtml .= $document->saveHTML($child);
     return $safeHtml;
@@ -399,8 +401,11 @@ function isSafeProfileTemplateUrl(string $value, bool $isLink): bool
     // Browsers ignore ASCII whitespace and control characters while parsing
     // special URL schemes, so remove them before checking the scheme.
     $normalized = preg_replace('/[\x00-\x20\x7f]+/', '', $value) ?? '';
+    // Network-path references and backslashes can be treated as external URL
+    // separators even though PHP reports no scheme for them.
+    if (str_contains($normalized, '\\') || str_starts_with($normalized, '//')) return false;
     $scheme = parse_url($normalized, PHP_URL_SCHEME);
-    if ($scheme === null) return true;
+    if ($scheme === null) return parse_url($normalized, PHP_URL_HOST) === null;
 
     $allowedSchemes = $isLink ? ['http', 'https', 'mailto', 'tel'] : ['https'];
     return in_array(strtolower((string) $scheme), $allowedSchemes, true);

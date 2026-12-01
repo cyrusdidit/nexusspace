@@ -13,10 +13,18 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once __DIR__ . '/includes/db_connect.php';
+require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/steam.php';
 require_once __DIR__ . '/includes/spotify.php';
 
 $currentUserId = (int) $_SESSION['user_id'];
+if (!consumeSecurityRateLimit($conn, 'profile_activity', (string) $currentUserId, 60, 60)) {
+    header('Retry-After: 60');
+    http_response_code(429);
+    echo json_encode(['error' => 'Profile activity refresh is temporarily limited.']);
+    exit;
+}
+
 $profileUserId = filter_var($_GET['user'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
 if (!$profileUserId) {
     http_response_code(422);
@@ -38,7 +46,7 @@ if (!$activity) {
 
 $viewerIsFriend = false;
 if ($currentUserId !== $profileUserId) {
-    $statement = mysqli_prepare($conn, 'SELECT id FROM friends WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?) LIMIT 1');
+    $statement = mysqli_prepare($conn, 'SELECT f.id FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?) LIMIT 1');
     mysqli_stmt_bind_param($statement, 'iiii', $currentUserId, $profileUserId, $profileUserId, $currentUserId);
     mysqli_stmt_execute($statement);
     $viewerIsFriend = mysqli_num_rows(mysqli_stmt_get_result($statement)) > 0;

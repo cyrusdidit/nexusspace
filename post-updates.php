@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 require_once __DIR__ . '/includes/db_connect.php';
+require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/post_interactions.php';
 
 function postUpdatesResponse(array $payload, int $status = 200): never
@@ -25,6 +26,11 @@ if (!is_string($token) || !isset($_SESSION['posts_csrf']) || !hash_equals($_SESS
 }
 
 $viewerId = (int) $_SESSION['user_id'];
+if (!consumeSecurityRateLimit($conn, 'post_updates_user', (string) $viewerId, 120, 60)) {
+    header('Retry-After: 60');
+    postUpdatesResponse(['ok' => false, 'error' => 'Post refresh is temporarily limited.'], 429);
+}
+
 $context = ($_POST['context'] ?? '') === 'profile' ? 'profile' : 'dashboard';
 $profileUserId = filter_var($_POST['profile_user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $mode = ($_POST['mode'] ?? '') === 'older' ? 'older' : 'refresh';
@@ -56,7 +62,7 @@ $pinFields = $context === 'profile'
 $orderBy = $context === 'profile'
     ? 'p.pinned_at IS NULL ASC, p.pinned_at ASC, p.created_at DESC, p.id DESC'
     : 'p.created_at DESC, p.id DESC';
-$filters[] = "(p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE (f.user_id = ? AND f.friend_id = p.user_id) OR (f.friend_id = ? AND f.user_id = p.user_id)))";
+$filters[] = "(p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?)))";
 $filters[] = 'NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?))';
 $bindTypes .= 'iiiii';
 array_push($bindValues, $viewerId, $viewerId, $viewerId, $viewerId, $viewerId);

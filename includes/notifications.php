@@ -24,8 +24,8 @@ function removeNotification(mysqli $conn, int $recipientId, string $dedupeKey): 
 
 function markMessageNotificationsRead(mysqli $conn, int $recipientId, int $senderId, int $firstId, int $lastId): void
 {
-    $statement = mysqli_prepare($conn, "UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE recipient_id = ? AND actor_id = ? AND type = 'message' AND entity_id BETWEEN ? AND ?");
-    mysqli_stmt_bind_param($statement, 'iiii', $recipientId, $senderId, $firstId, $lastId);
+    $statement = mysqli_prepare($conn, "UPDATE notifications n SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE n.recipient_id = ? AND n.actor_id = ? AND n.type = 'message' AND n.entity_id BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))");
+    mysqli_stmt_bind_param($statement, 'iiiiiiiiiiii', $recipientId, $senderId, $firstId, $lastId, $recipientId, $senderId, $senderId, $recipientId, $recipientId, $senderId, $senderId, $recipientId);
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
 }
