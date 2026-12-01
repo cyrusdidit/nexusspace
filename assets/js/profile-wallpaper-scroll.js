@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const profileContent = document.querySelector('.profile-posts');
+    const profileContent = document.querySelector('[data-profile-style="layout.content"]');
     if (!profileContent) return;
 
     const syncWallpaperOffset = () => {

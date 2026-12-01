@@ -1,4 +1,4 @@
-const friendActions = document.querySelector('.profile-friend-actions');
+const friendActions = document.querySelector('[data-profile-style="social.actions"]');
 
 friendActions?.addEventListener('submit', (event) => {
     const confirmations = {

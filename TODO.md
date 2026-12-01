@@ -42,6 +42,10 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Rate-limit Messages unread and cursor polling per account while allowing normal three-second polling.
 - [x] Apply the pending 20261104–20261112 schema migrations to the local database; browser behavior still needs verification.
 - [ ] Audit custom HTML/CSS sanitization for stored XSS, unsafe URLs, SVG/MathML, attributes, CSS escapes, and styles escaping the profile. Decide whether to replace the custom sanitizer with a maintained library; the original plan names HTML Purifier.
+- [x] Use explicit element and attribute allowlists for custom profile HTML; keep only presentational markup and validated link/image URLs.
+- [x] Make profile scripts locate application-owned activity, friend-action, and post-scroll elements through attributes stripped from custom HTML, preventing class-name spoofing from intercepting handlers.
+- [x] Block CSS selectors that target protected profile controls through class attributes as well as ordinary class selectors, including mixed selector groups.
+- [x] Evaluate HTML Purifier adoption: this repository has no Composer manifest, lockfile, or vendor tree, so keep the dependency-free allowlist sanitizer for now and revisit the library choice before public hosting.
 - [x] Block parser-sensitive raw-text and embedded elements from profile templates to reduce browser/parser interpretation differences.
 - [x] Prevent profile-template markup from reusing the sanitizer wrapper ID to bypass blocked-element removal.
 - [x] Validate profile-template resource URLs and remove unparsed `srcset` and link-ping attributes.

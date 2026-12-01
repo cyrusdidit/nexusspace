@@ -355,16 +355,30 @@ function sanitizeProfileTemplate(string $templateHtml): string
     $root = (new DOMXPath($document))->query('//*[@id="profile-template-root"]')->item(0);
     if (!$root) return '';
 
-    $blockedElements = [
-        'applet', 'base', 'button', 'embed', 'form', 'frame', 'frameset', 'iframe', 'input', 'link', 'math', 'meta',
-        'noembed', 'noframes', 'noscript', 'object', 'option', 'plaintext', 'portal', 'script', 'select', 'slot',
-        'style', 'svg', 'template', 'textarea', 'title', 'xmp',
+    // Keep custom markup deliberately presentational. Unknown and interactive
+    // elements are removed as whole subtrees so browser-defined/custom elements
+    // cannot acquire behavior from attributes or page scripts.
+    $allowedElements = [
+        'a', 'abbr', 'article', 'b', 'blockquote', 'br', 'caption', 'cite', 'code', 'dd', 'div', 'dl', 'dt',
+        'em', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'i', 'img',
+        'li', 'main', 'ol', 'p', 'pre', 'q', 'section', 'small', 'span', 'strong', 'sub', 'sup', 'table', 'tbody',
+        'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul',
+    ];
+    $globalAttributes = ['class', 'title', 'lang', 'dir', 'role', 'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-hidden'];
+    $elementAttributes = [
+        'a' => ['href'],
+        'blockquote' => ['cite'],
+        'q' => ['cite'],
+        'img' => ['src', 'alt', 'width', 'height', 'loading'],
+        'td' => ['colspan', 'rowspan', 'headers'],
+        'th' => ['colspan', 'rowspan', 'scope', 'headers'],
     ];
     $elements = [];
     foreach ($document->getElementsByTagName('*') as $element) $elements[] = $element;
     foreach ($elements as $element) {
         $isSanitizerRoot = $element->isSameNode($root);
-        if (!$isSanitizerRoot && in_array(strtolower($element->tagName), $blockedElements, true)) {
+        $tagName = strtolower($element->tagName);
+        if (!$isSanitizerRoot && !in_array($tagName, $allowedElements, true)) {
             $element->parentNode?->removeChild($element);
             continue;
         }
@@ -374,15 +388,18 @@ function sanitizeProfileTemplate(string $templateHtml): string
             $lowerName = strtolower($attributeName);
             $value = $element->getAttribute($attributeName);
             if ($isSanitizerRoot && $lowerName === 'id' && $value === 'profile-template-root') continue;
-            if (str_starts_with($lowerName, 'on') || str_starts_with($lowerName, 'data-') || in_array($lowerName, ['autoplay', 'id', 'formaction', 'ping', 'srcdoc', 'srcset', 'style'], true) || str_contains($lowerName, ':') || str_contains($value, '{{')) {
+            $allowedAttribute = in_array($lowerName, $globalAttributes, true)
+                || in_array($lowerName, $elementAttributes[$tagName] ?? [], true)
+                || (str_starts_with($lowerName, 'aria-') && preg_match('/^aria-[a-z-]+$/', $lowerName));
+            if (!$allowedAttribute || str_contains($lowerName, ':') || str_contains($value, '{{')) {
                 $element->removeAttribute($attributeName);
                 continue;
             }
-            if (in_array($lowerName, ['background', 'cite', 'href', 'manifest', 'poster', 'src'], true) && !isSafeProfileTemplateUrl($value, $lowerName === 'href')) {
+            if (in_array($lowerName, ['cite', 'href', 'src'], true) && !isSafeProfileTemplateUrl($value, $lowerName === 'href')) {
                 $element->removeAttribute($attributeName);
             }
         }
-        if (strtolower($element->tagName) === 'a') {
+        if ($tagName === 'a') {
             $element->setAttribute('target', '_blank');
             $element->setAttribute('rel', 'noopener noreferrer');
         }
@@ -539,7 +556,8 @@ function sanitizeAndScopeProfileCss(string $customCss, string $scope = '.profile
                 $safeSelectors[] = $scope;
                 continue;
             }
-            if (preg_match('#(?:^|[\s>+\x7e])(?:html|body|:root)(?=$|[\s.\x23:\[>+\x7e])|\.profile-sidebar-actions\b|\.profile-icon-button\b|\.avatar-crop-dialog\b#i', $selector)) continue;
+            if (preg_match('#(?:^|[\s>+\x7e])(?:html|body|:root)(?=$|[\s.\x23:\[>+\x7e])#i', $selector)
+                || preg_match('/(?:profile-sidebar-actions|profile-icon-button|avatar-crop-dialog)/i', $selector)) continue;
             $safeSelectors[] = $scope . ' ' . $selector;
         }
         if ($safeSelectors) $safeRules[] = implode(', ', $safeSelectors) . " {\n    " . $declarations . "\n}";
@@ -673,7 +691,7 @@ function validateProfileCss(string $customCss): array
     if (preg_match('#(?:^|[,{]\s*)(?:html|body|:root)(?=$|[\s.\x23:\[>+\x7e,{])#im', $css)) {
         $warnings[] = 'Global html, body, and :root selectors are ignored.';
     }
-    if (preg_match('~\.(?:profile-sidebar-actions|profile-icon-button|avatar-crop-dialog)\b~i', $css)) {
+    if (preg_match('~(?:profile-sidebar-actions|profile-icon-button|avatar-crop-dialog)~i', $css)) {
         $warnings[] = 'Protected profile controls cannot be customized.';
     }
     if (sanitizeAndScopeProfileCss($customCss) === '' && !$warnings) $warnings[] = 'CSS could not be parsed and will not appear in the preview.';

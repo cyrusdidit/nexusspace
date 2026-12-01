@@ -11,7 +11,7 @@
     const root = document.querySelector('[data-profile-now-playing]');
     const profileId = document.body.dataset.profileUserId;
     const endpoint = document.body.dataset.profileSocialActivityEndpoint;
-    const activitySection = document.querySelector('.profile-sidebar-activity');
+    const activitySection = document.querySelector('[data-profile-style="activity.container"]');
     const activityFeedback = document.querySelector('[data-profile-activity-feedback]');
     const writtenStatus = document.querySelector('[data-profile-written-status]');
     const close = root?.querySelector('[data-profile-now-playing-close]');
