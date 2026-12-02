@@ -143,3 +143,22 @@ function steamGameImageUrl(string $gameId): ?string
 {
     return preg_match('/^\d+$/', $gameId) ? 'https://cdn.akamai.steamstatic.com/steam/apps/' . $gameId . '/header.jpg' : null;
 }
+
+function steamSafeProfileUrl(?string $value): ?string
+{
+    $value = trim($value ?? '');
+    $parts = parse_url($value);
+    if (!is_array($parts)
+        || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+        || strtolower((string) ($parts['host'] ?? '')) !== 'steamcommunity.com'
+        || isset($parts['user'])
+        || isset($parts['pass'])
+        || isset($parts['port'])
+        || isset($parts['query'])
+        || isset($parts['fragment'])
+        || !preg_match('~^/(?:profiles/\d{17}|id/[A-Za-z0-9_-]{1,64})/?$~D', (string) ($parts['path'] ?? ''))) {
+        return null;
+    }
+
+    return 'https://steamcommunity.com' . $parts['path'];
+}

@@ -54,6 +54,12 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Block non-static CSS positioning, including values supplied through CSS variables, to keep custom styles inside the profile layout.
 - [x] Block custom SVG/MathML markup, namespaced attributes, unsafe URL schemes, and CSS escape obfuscation.
 - [ ] Audit output escaping and SQL queries throughout the app; retain prepared statements for user-controlled values.
+- [x] Centralize avatar URL checks and reject external schemes, protocol-relative paths, backslashes, and control characters before rendering HTML or returning JSON used by image elements.
+- [x] Validate Steam profile links against HTTPS and the expected Steam Community profile paths before rendering.
+- [x] Apply Spotify HTTPS image and `open.spotify.com` destination checks to the dashboard and activity polling response.
+- [x] Confirm stored background image paths are restricted to generated local upload filenames and post media rendering rejects unexpected paths.
+- [x] Require a current, unblocked friendship before setting or clearing Messages typing indicators.
+- [x] Reject unknown profile-customization actions instead of treating them as publish requests.
 - [x] Bind post/comment/media ID lists and comment viewer IDs in prepared statements instead of interpolating integers into SQL.
 - [x] Restrict Spotify image URLs to HTTPS and clickable Spotify destinations to `open.spotify.com`.
 - [x] Bind profile author, pagination cursor, viewer, friendship, and block filters in the post refresh endpoint.

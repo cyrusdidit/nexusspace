@@ -63,8 +63,8 @@ try {
         $artistName = (string) ($item['show']['name'] ?? 'Podcast');
     }
     $images = $itemType === 'track' ? ($item['album']['images'] ?? []) : ($item['images'] ?? []);
-    $imageUrl = $active && isset($images[0]['url']) ? (string) $images[0]['url'] : null;
-    $externalUrl = $active ? (string) ($item['external_urls']['spotify'] ?? '') : null;
+    $imageUrl = $active && isset($images[0]['url']) ? spotifySafeHttpsUrl($images[0]['url']) : null;
+    $externalUrl = $active ? spotifySafeHttpsUrl($item['external_urls']['spotify'] ?? null, ['open.spotify.com']) : null;
     $isPlaying = $active ? 1 : 0;
 
     $spotifyUserId = (string) $connection['spotify_user_id'];

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/post_media.php';
+require_once __DIR__ . '/output.php';
 
 function postInteractionTimestamp(string $value): string
 {
@@ -62,8 +63,7 @@ function renderPostComment(array $comment, int $viewerId, int $postOwnerId, stri
         }
         return;
     }
-    $avatarPath = trim((string) ($comment['avatar_path'] ?? ''));
-    $avatar = $avatarPath !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $avatarPath) ? $assetPrefix . ltrim($avatarPath, '/') : '';
+    $avatar = safeLocalAvatarPath(is_string($comment['avatar_path'] ?? null) ? $comment['avatar_path'] : null, $assetPrefix);
     $name = htmlspecialchars($comment['username'], ENT_QUOTES, 'UTF-8');
     ?>
     <article class="post-comment<?= $reply ? ' is-reply' : '' ?><?= $comment['pinned_at'] ? ' is-pinned' : '' ?><?= $deleted ? ' is-deleted' : '' ?>" data-profile-style="comment.card" data-comment-id="<?= (int) $comment['id'] ?>">
@@ -139,8 +139,7 @@ function renderLivePostCard(array $post, array $interaction, int $viewerId, stri
     $assetPrefix = $profileContext ? '../' : '';
     $profileLink = $profileContext ? 'profile.php?id=' : 'pages/profile.php?id=';
     $owned = (int) $post['user_id'] === $viewerId;
-    $avatarPath = trim((string) ($post['avatar_path'] ?? ''));
-    $avatar = $avatarPath !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $avatarPath) ? $assetPrefix . ltrim($avatarPath, '/') : '';
+    $avatar = safeLocalAvatarPath(is_string($post['avatar_path'] ?? null) ? $post['avatar_path'] : null, $assetPrefix);
     ?>
     <article id="post-<?= (int) $post['id'] ?>" class="post-card<?= $owned ? ' is-owned' : '' ?>" data-profile-style="post.card" data-post-card data-post-id="<?= (int) $post['id'] ?>" data-post-created="<?= htmlspecialchars($post['created_at'], ENT_QUOTES, 'UTF-8') ?>" data-post-pinned="<?= !empty($post['pinned_at']) ? 'true' : 'false' ?>"<?= $profileContext && $owned ? ' data-profile-post-pins' : '' ?>>
         <header class="post-header" data-profile-style="post.header">

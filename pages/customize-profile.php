@@ -30,6 +30,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!is_string($submittedToken) || !hash_equals($token, $submittedToken)) {
         http_response_code(403);
         $error = 'Please refresh the page and try again.';
+    } elseif (!in_array($action, ['save', 'draft', 'reset', 'restore_revision'], true)) {
+        http_response_code(422);
+        $error = 'Choose a valid customization action.';
     } elseif ($action === 'reset') {
         resetProfileCustomization($conn, $currentUserId);
         header('Location: customize-profile.php?reset=1');

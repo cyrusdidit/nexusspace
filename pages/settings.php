@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/output.php';
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -119,6 +120,7 @@ mysqli_stmt_bind_param($statement, 'i', $currentUserId);
 mysqli_stmt_execute($statement);
 $steamConnection = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: null;
 mysqli_stmt_close($statement);
+$steamProfileUrl = steamSafeProfileUrl(is_string($steamConnection['profile_url'] ?? null) ? $steamConnection['profile_url'] : null);
 
 $steamNotices = [
     'connected' => 'Steam connected. Open games can now appear on your dashboard.',
@@ -221,7 +223,7 @@ $steamNotice = $steamNotices[$_GET['steam'] ?? ''] ?? '';
                 <div class="settings-integration-row">
                     <div class="settings-integration-copy">
                         <strong><?= htmlspecialchars($steamConnection['persona_name'], ENT_QUOTES, 'UTF-8') ?></strong>
-                        <a href="<?= htmlspecialchars($steamConnection['profile_url'], ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener">View Steam profile</a>
+                        <?php if ($steamProfileUrl !== null): ?><a href="<?= htmlspecialchars($steamProfileUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer">View Steam profile</a><?php endif; ?>
                     </div>
                     <form method="post">
                         <input type="hidden" name="action" value="disconnect_steam">
@@ -253,12 +255,7 @@ $steamNotice = $steamNotices[$_GET['steam'] ?? ''] ?? '';
                 <ul>
                     <?php foreach ($blockedUsers as $blockedUser): ?>
                         <?php
-                        $avatarPath = trim($blockedUser['avatar_path'] ?? '');
-                        if ($avatarPath !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $avatarPath)) {
-                            $avatarPath = str_starts_with($avatarPath, '/') ? $avatarPath : '../' . $avatarPath;
-                        } else {
-                            $avatarPath = '';
-                        }
+                        $avatarPath = safeLocalAvatarPath(is_string($blockedUser['avatar_path'] ?? null) ? $blockedUser['avatar_path'] : null, '../');
                         ?>
                         <li>
                             <span class="blocked-user-identity">

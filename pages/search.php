@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/output.php';
 $isJson = ($_GET['format'] ?? '') === 'json';
 if ($isJson) {
     header('Content-Type: application/json; charset=utf-8');
@@ -54,6 +55,10 @@ if ($isJson) {
     if ($error !== '') {
         http_response_code($searchRateLimited ? 429 : 422);
     }
+    foreach ($users as &$user) {
+        $user['avatar_path'] = safeLocalAvatarPath(is_string($user['avatar_path'] ?? null) ? $user['avatar_path'] : null);
+    }
+    unset($user);
     echo json_encode(['users' => $users, 'hasMore' => $hasMore, 'error' => $error]);
     exit;
 }

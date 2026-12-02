@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/output.php';
 $isJson = ($_GET['format'] ?? '') === 'json';
 header('Cache-Control: no-store');
 if ($isJson) header('Content-Type: application/json; charset=utf-8');
@@ -190,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['ok' => false, 'error' => 'Invalid typing request.']);
             exit;
         }
-        if ($action === 'typing' && !$selectedFriend) {
+        if (!$selectedFriend) {
             http_response_code(403);
             echo json_encode(['ok' => false, 'error' => 'Choose a current friend to message.']);
             exit;
@@ -215,8 +216,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_query($conn, 'DELETE FROM message_typing WHERE updated_at < UTC_TIMESTAMP(6) - INTERVAL 1 DAY ORDER BY updated_at ASC LIMIT 500');
             }
         } else {
-            $statement = mysqli_prepare($conn, 'DELETE FROM message_typing WHERE sender_id = ? AND receiver_id = ? AND client_key = ?');
-            mysqli_stmt_bind_param($statement, 'iis', $currentUserId, $selectedId, $clientKey);
+            $statement = mysqli_prepare($conn, 'DELETE FROM message_typing WHERE sender_id = ? AND receiver_id = ? AND client_key = ? AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+            mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $clientKey, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             mysqli_stmt_close($statement);
         }
@@ -510,6 +511,9 @@ if ($isJson) {
         static fn (array $friend): array => ['id' => (int) $friend['id'], 'state' => $friend['activity_state']],
         $friends
     );
+    if ($selectedFriend) {
+        $selectedFriend['avatar_path'] = safeLocalAvatarPath(is_string($selectedFriend['avatar_path'] ?? null) ? $selectedFriend['avatar_path'] : null);
+    }
     echo json_encode(['messages' => $messages, 'messageChanges' => $messageChanges, 'messageChangeCursor' => $messageChangeCursor, 'error' => $error, 'friend' => $selectedFriend, 'friendActivity' => $friendActivity, 'viewerId' => $currentUserId, 'lastReadOutgoingId' => $lastReadOutgoingId, 'token' => $token, 'typing' => $isFriendTyping]);
     exit;
 }
@@ -539,17 +543,11 @@ $selectedAvatar = '';
 $selectedInitial = '';
 $selectedDisplayName = '';
 $activityLabel = '';
-$viewerAvatar = trim($viewer['avatar_path'] ?? '');
-if ($viewerAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $viewerAvatar)) {
-    $viewerAvatar = str_starts_with($viewerAvatar, '/') ? $viewerAvatar : '../' . $viewerAvatar;
-} else { $viewerAvatar = ''; }
+$viewerAvatar = safeLocalAvatarPath(is_string($viewer['avatar_path'] ?? null) ? $viewer['avatar_path'] : null, '../');
 $viewerInitial = mb_strtoupper(mb_substr($viewer['username'], 0, 1));
 if ($selectedFriend) {
     $selectedDisplayName = trim($selectedFriend['nickname'] ?? '') ?: $selectedFriend['username'];
-    $selectedAvatar = trim($selectedFriend['avatar_path'] ?? '');
-    if ($selectedAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $selectedAvatar)) {
-        $selectedAvatar = str_starts_with($selectedAvatar, '/') ? $selectedAvatar : '../' . $selectedAvatar;
-    } else { $selectedAvatar = ''; }
+    $selectedAvatar = safeLocalAvatarPath(is_string($selectedFriend['avatar_path'] ?? null) ? $selectedFriend['avatar_path'] : null, '../');
     $selectedInitial = mb_strtoupper(mb_substr($selectedFriend['username'], 0, 1));
     $activityLabel = activityStatusLabel($selectedFriend['activity_state'] ?? 'offline', $selectedFriend['last_active_at'] ?? null);
 }
@@ -580,10 +578,7 @@ if ($selectedFriend) {
                 <?php if (!$friends): ?><p data-conversation-list-empty>Add a friend to start chatting.</p><?php endif; ?>
                 <?php foreach ($friends as $friend): ?>
                     <?php
-                    $friendAvatar = trim($friend['avatar_path'] ?? '');
-                    if ($friendAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $friendAvatar)) {
-                        $friendAvatar = str_starts_with($friendAvatar, '/') ? $friendAvatar : '../' . $friendAvatar;
-                    } else { $friendAvatar = ''; }
+                    $friendAvatar = safeLocalAvatarPath(is_string($friend['avatar_path'] ?? null) ? $friend['avatar_path'] : null, '../');
                     $friendInitial = mb_strtoupper(mb_substr($friend['username'], 0, 1));
                     $friendDisplayName = trim($friend['nickname'] ?? '') ?: $friend['username'];
                     $hasConversation = $friend['last_message_at'] !== null;
@@ -791,10 +786,7 @@ if ($selectedFriend) {
                                 <ul class="conversation-mutual-friends">
                                     <?php foreach ($mutualFriends as $mutualFriend): ?>
                                         <?php
-                                        $mutualAvatar = trim($mutualFriend['avatar_path'] ?? '');
-                                        if ($mutualAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $mutualAvatar)) {
-                                            $mutualAvatar = str_starts_with($mutualAvatar, '/') ? $mutualAvatar : '../' . $mutualAvatar;
-                                        } else { $mutualAvatar = ''; }
+                                        $mutualAvatar = safeLocalAvatarPath(is_string($mutualFriend['avatar_path'] ?? null) ? $mutualFriend['avatar_path'] : null, '../');
                                         $mutualInitial = mb_strtoupper(mb_substr($mutualFriend['username'], 0, 1));
                                         ?>
                                         <li><a href="profile.php?id=<?= (int) $mutualFriend['id'] ?>"><span class="conversation-mutual-avatar" aria-hidden="true"><span><?= htmlspecialchars($mutualInitial, ENT_QUOTES, 'UTF-8') ?></span><?php if ($mutualAvatar): ?><img src="<?= htmlspecialchars($mutualAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?></span><span><?= htmlspecialchars($mutualFriend['username'], ENT_QUOTES, 'UTF-8') ?></span></a></li>

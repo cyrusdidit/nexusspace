@@ -6,6 +6,8 @@ require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/background_customization.php';
 require_once __DIR__ . '/includes/post_interactions.php';
 require_once __DIR__ . '/includes/post_media.php';
+require_once __DIR__ . '/includes/output.php';
+require_once __DIR__ . '/includes/spotify.php';
 require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/admin.php';
 
@@ -26,12 +28,7 @@ function postTimestamp(string $value): string
 
 function postAvatarPath(?string $path): string
 {
-    $path = trim($path ?? '');
-    // Only use local image paths, as in the dashboard user search.
-    if ($path === '' || preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $path)) {
-        return '';
-    }
-    return htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+    return htmlspecialchars(safeLocalAvatarPath($path), ENT_QUOTES, 'UTF-8');
 }
 
 function detectedDurationLabel(int $seconds): string
@@ -577,6 +574,9 @@ if (isset($_SESSION['user_id'])) {
     mysqli_stmt_execute($statement);
     $currentMusic = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: null;
     mysqli_stmt_close($statement);
+    if ($currentMusic) {
+        $currentMusic['current_image_url'] = spotifySafeHttpsUrl($currentMusic['current_image_url'] ?? null);
+    }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
         requireSecurityCsrf();

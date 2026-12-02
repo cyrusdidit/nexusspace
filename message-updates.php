@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/includes/session.php';
+require_once __DIR__ . '/includes/output.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 if (!isset($_SESSION['user_id'])) {
@@ -49,6 +50,7 @@ try {
 $totalUnread = 0;
 foreach ($senders as &$sender) {
     $sender['sender_id'] = (int) $sender['sender_id'];
+    $sender['avatar_path'] = safeLocalAvatarPath(is_string($sender['avatar_path'] ?? null) ? $sender['avatar_path'] : null);
     $sender['unread_count'] = (int) $sender['unread_count'];
     $sender['latest_unread_id'] = (int) $sender['latest_unread_id'];
     $sender['top_eight_position'] = $sender['top_eight_position'] === null ? null : (int) $sender['top_eight_position'];

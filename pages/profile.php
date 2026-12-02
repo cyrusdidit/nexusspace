@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/output.php';
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: login.php');
@@ -58,12 +59,7 @@ $profileActivityLabel = match ($profileActivityState) {
     'idle' => 'Idle',
     default => 'Offline',
 };
-$avatarPath = trim($user['avatar_path'] ?? '');
-if ($avatarPath !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $avatarPath)) {
-    $avatarPath = str_starts_with($avatarPath, '/') ? $avatarPath : '../' . $avatarPath;
-} else {
-    $avatarPath = '';
-}
+$avatarPath = safeLocalAvatarPath(is_string($user['avatar_path'] ?? null) ? $user['avatar_path'] : null, '../');
 
 $profileGame = null;
 $profileMusic = null;
@@ -953,10 +949,7 @@ if ($isOwnProfile) {
             <ol class="friends-list" data-profile-style="top-eight.list" data-top-eight-list>
                 <?php foreach ($topFriends as $friend): ?>
                     <?php
-                    $friendAvatar = trim($friend['avatar_path'] ?? '');
-                    if ($friendAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $friendAvatar)) {
-                        $friendAvatar = str_starts_with($friendAvatar, '/') ? $friendAvatar : '../' . $friendAvatar;
-                    } else { $friendAvatar = ''; }
+                    $friendAvatar = safeLocalAvatarPath(is_string($friend['avatar_path'] ?? null) ? $friend['avatar_path'] : null, '../');
                     ?>
                     <li data-profile-style="top-eight.item" data-top-eight-item data-friend-id="<?= (int) $friend['id'] ?>"><a class="top-friend-link" data-profile-style="top-eight.name" href="profile.php?id=<?= (int) $friend['id'] ?>">
                         <span class="post-avatar" data-profile-style="top-eight.avatar" aria-hidden="true"><span><?= htmlspecialchars(mb_strtoupper(mb_substr($friend['username'], 0, 1)), ENT_QUOTES, 'UTF-8') ?></span><?php if ($friendAvatar): ?><img src="<?= htmlspecialchars($friendAvatar, ENT_QUOTES, 'UTF-8') ?>" alt="" loading="lazy"><?php endif; ?></span>
@@ -980,12 +973,7 @@ if ($isOwnProfile) {
                         <?php foreach ($allFriends as $friend): ?>
                             <?php if ((int) ($friend['top_eight_position'] ?? 0) >= 1 && (int) $friend['top_eight_position'] <= 8) continue; ?>
                             <?php
-                            $friendAvatar = trim($friend['avatar_path'] ?? '');
-                            if ($friendAvatar !== '' && !preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $friendAvatar)) {
-                                $friendAvatar = str_starts_with($friendAvatar, '/') ? $friendAvatar : '../' . $friendAvatar;
-                            } else {
-                                $friendAvatar = '';
-                            }
+                            $friendAvatar = safeLocalAvatarPath(is_string($friend['avatar_path'] ?? null) ? $friend['avatar_path'] : null, '../');
                             ?>
                             <li data-profile-style="top-eight.pool-item" data-top-eight-item data-friend-id="<?= (int) $friend['id'] ?>" data-last-interaction="<?= (int) strtotime($friend['last_interaction_at']) ?>">
                                 <a class="top-friend-link" href="profile.php?id=<?= (int) $friend['id'] ?>">

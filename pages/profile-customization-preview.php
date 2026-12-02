@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/session.php';
+require_once __DIR__ . '/../includes/output.php';
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
     exit;
@@ -55,9 +56,7 @@ function previewEscape(string $value): string
 
 function previewAvatarPath(?string $value): string
 {
-    $path = trim($value ?? '');
-    if ($path === '' || preg_match('~^(?:[a-z][a-z0-9+.-]*:|//)~i', $path)) return '';
-    return str_starts_with($path, '/') ? $path : '../' . $path;
+    return safeLocalAvatarPath($value, '../');
 }
 
 $currentUserId = (int) $_SESSION['user_id'];
