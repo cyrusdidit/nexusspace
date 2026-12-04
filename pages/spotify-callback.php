@@ -83,8 +83,10 @@ try {
 
     header('Location: ' . spotifySettingsUrl('connected'));
 } catch (ProviderNetworkException $exception) {
+    logSafeException($exception, 'Spotify callback provider request');
     header('Location: ' . spotifySettingsUrl('unavailable'));
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Spotify callback');
     header('Location: ' . spotifySettingsUrl('failed'));
 }
 exit;

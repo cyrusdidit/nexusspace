@@ -20,7 +20,7 @@ if (!is_string($dbHost) || $dbHost === '' || !is_string($dbName) || $dbName === 
 try {
     $conn = mysqli_connect($dbHost, $dbUser, $dbPassword, $dbName, $dbPort);
 } catch (mysqli_sql_exception $exception) {
-    error_log('NexusSpace database connection failed: ' . $exception->getMessage());
+    error_log('NexusSpace database connection failed with ' . get_class($exception) . ' (code ' . (int) $exception->getCode() . ').');
     $conn = false;
 }
 
@@ -31,11 +31,18 @@ if (!$conn) {
 
 mysqli_set_charset($conn, 'utf8mb4');
 
+function logSafeException(Throwable $exception, string $context): void
+{
+    $exceptionType = get_class($exception);
+    $exceptionCode = (int) $exception->getCode();
+    error_log('NexusSpace ' . $context . ' failed with ' . $exceptionType . ' (code ' . $exceptionCode . ').');
+}
+
 function safeUserFacingError(Throwable $exception, string $fallback, string $context): string
 {
-    if ($exception instanceof mysqli_sql_exception) {
-        error_log('NexusSpace ' . $context . ' failed with database error code ' . (int) $exception->getCode() . '.');
-        return $fallback;
-    }
-    return $exception->getMessage();
+    logSafeException($exception, $context);
+    // These application validation errors are deliberately written for users;
+    // infrastructure and unexpected failures keep the caller's safe fallback.
+    if ($exception instanceof InvalidArgumentException) return $exception->getMessage();
+    return $fallback;
 }

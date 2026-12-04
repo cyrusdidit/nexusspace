@@ -66,8 +66,10 @@ try {
     mysqli_stmt_close($statement);
     header('Location: ' . steamSettingsUrl('connected'));
 } catch (ProviderNetworkException $exception) {
+    logSafeException($exception, 'Steam callback provider request');
     header('Location: ' . steamSettingsUrl('unavailable'));
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Steam callback');
     header('Location: ' . steamSettingsUrl('failed'));
 }
 exit;

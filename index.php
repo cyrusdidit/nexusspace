@@ -455,6 +455,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
             } catch (Throwable $exception) {
                 @mysqli_rollback($conn);
                 foreach ($storedMedia as $media) deletePostMedia($media['path'], $authorId);
+                if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) {
+                    logSafeException($exception, 'post publish');
+                }
                 $postErrorStatus = $exception instanceof mysqli_sql_exception ? 500 : ($exception instanceof SecurityRateLimitException ? 429 : ($exception instanceof InvalidArgumentException ? 422 : 500));
                 http_response_code($postErrorStatus);
                 $postError = $exception instanceof InvalidArgumentException || $exception instanceof RuntimeException

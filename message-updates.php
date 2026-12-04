@@ -44,8 +44,15 @@ try {
     mysqli_stmt_close($statement);
     mysqli_commit($conn);
 } catch (Throwable $error) {
-    mysqli_rollback($conn);
-    throw $error;
+    try {
+        mysqli_rollback($conn);
+    } catch (Throwable $rollbackError) {
+        logSafeException($rollbackError, 'message updates rollback');
+    }
+    logSafeException($error, 'message updates');
+    http_response_code(500);
+    echo json_encode(['error' => 'Messages could not be refreshed right now.']);
+    exit;
 }
 $totalUnread = 0;
 foreach ($senders as &$sender) {

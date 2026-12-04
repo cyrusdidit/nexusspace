@@ -88,6 +88,7 @@ if ($steamStatusVisible && steamIsConfigured()) {
                 $activity['game_activity_age_seconds'] = 0;
             }
         } catch (Throwable $exception) {
+            logSafeException($exception, 'Steam profile activity refresh');
             // Keep the last known activity and throttle repeated provider failures.
             $statement = mysqli_prepare($conn, 'UPDATE steam_connections SET activity_updated_at = NOW() WHERE user_id = ?');
             mysqli_stmt_bind_param($statement, 'i', $profileUserId);

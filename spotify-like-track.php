@@ -74,6 +74,7 @@ try {
     if ($saveResponse['status'] !== 200) throw new RuntimeException('Spotify rejected the save request.');
     echo json_encode(['saved' => true, 'moved_to_top' => true]);
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Spotify library update');
     http_response_code(502);
     echo json_encode(['error' => 'Spotify could not save that song right now.']);
 }

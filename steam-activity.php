@@ -71,6 +71,7 @@ try {
         'elapsed_seconds' => $active ? max(0, time() - (strtotime((string) $startedAt) ?: time())) : 0,
     ]);
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Steam activity request');
     http_response_code(502);
     echo json_encode(['active' => false, 'connected' => true, 'error' => 'Steam activity is temporarily unavailable.']);
 }

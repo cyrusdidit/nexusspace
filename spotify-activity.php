@@ -83,6 +83,7 @@ try {
         'url' => $externalUrl,
     ]);
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Spotify activity request');
     http_response_code(502);
     echo json_encode(['active' => false, 'connected' => true, 'error' => 'Spotify activity is temporarily unavailable.']);
 }

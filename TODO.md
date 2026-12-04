@@ -10,6 +10,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Blocking now severs friendship and pending requests, removes pair notifications, and requires a new request after unblock.
 - [x] Recheck friendship and block state in the message insert itself; hide unread polling data from non-friends.
 - [x] Reject unknown Messages actions and recheck friendship and blocks in message edits, deletes, read updates, and nickname changes.
+- [x] Keep message sends, deletes, and read updates transactional with their related typing and notification changes; return generic errors on database failures.
 - [x] Require reciprocal friendship for message lists, typing updates, sends, and unread polling.
 - [x] Require reciprocal friendship for friends-only posts, media, comment creation, profile friend state, and friends-only activity; recheck profile blocks before loading posts and friend lists.
 - [x] Validate and lock current mutual, unblocked friendships before saving Top 8 pins.
@@ -69,6 +70,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [ ] Review browser CSP reports on the dashboard, profile, and Messages pages. Source review already found inline style attributes and generated profile style blocks; account for those and any other required resources before enforcing the policy. Account for Spotify embeds, media, custom profiles, and inline scripts/styles.
 - [x] Set content-type sniffing, framing, and referrer protections in Apache.
 - [x] Confirm the security headers work in Laragon.
+- [x] Verify local session responses use no-store, HttpOnly, and SameSite=Lax; the Secure cookie flag is off over local HTTP and still needs production HTTPS verification.
 - [x] Add Apache rules to disable directory listing and block hidden files and internal directories.
 - [x] Deny web access to script and HTML files inside uploads.
 - [x] Confirm Apache blocks hidden files, internal directories, and executable upload paths in Laragon; directory indexes are disabled.
@@ -127,7 +129,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [ ] Test fresh installation and upgrades separately, including MySQL/MariaDB compatibility.
 - [ ] Profile polling frequency and queries; pause unnecessary background polling and prevent overlapping requests.
 - [x] Skip redundant own-profile presence polls, refresh visitor presence every 15 seconds, and prevent overlapping requests.
-- [ ] Check indexes and pagination with larger message, friend, post, comment, and notification datasets.
+- [ ] Check indexes and pagination with larger message, friend, post, comment, and notification datasets. Add `messages_changes` to existing databases with `database/20261204_add_messages_changes_index.sql`; fresh installs already include it.
 - [ ] Define upload/storage limits and cleanup for expired OAuth requests, drafts/revisions, and unused media.
 - [ ] Add a database/upload backup and restore procedure and test restoration.
 - [ ] Run an end-to-end pass with two accounts after the planned like removal: register, log in, friend request, accept, message, post, comment, reply, block, unblock, and log out.

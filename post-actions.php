@@ -208,8 +208,12 @@ try {
     } elseif ($action === 'add_comment') {
         if ($content === '' || mb_strlen($content, 'UTF-8') > 1000) postActionResponse(['ok' => false, 'error' => 'Use 1 to 1,000 characters.'], 422);
         if (!consumeSecurityRateLimit($conn, 'comment_author', (string) $viewerId, 30, 600)) postActionResponse(['ok' => false, 'error' => 'You have commented a lot recently. Wait a little while, then try again.'], 429);
-        $parentId = filter_var($_POST['parent_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-        if ($parentId) {
+        $parentId = null;
+        if (array_key_exists('parent_id', $_POST)) {
+            $parentId = filter_var($_POST['parent_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if ($parentId === false || $parentId === null) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment to reply to.'], 422);
+        }
+        if ($parentId !== null) {
             $statement = mysqli_prepare($conn, 'SELECT id, user_id FROM post_comments WHERE id = ? AND post_id = ? AND parent_id IS NULL AND deleted_at IS NULL LIMIT 1');
             mysqli_stmt_bind_param($statement, 'ii', $parentId, $postId);
             mysqli_stmt_execute($statement);
@@ -316,6 +320,9 @@ try {
 } catch (Throwable $exception) {
     if (mysqli_errno($conn)) @mysqli_rollback($conn);
     foreach ($newMediaFiles as $media) deletePostMedia($media['path'], $viewerId);
+    if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) {
+        logSafeException($exception, 'post update');
+    }
     $message = $exception instanceof InvalidArgumentException || $exception instanceof RuntimeException
         ? safeUserFacingError($exception, 'The post could not be updated. Please try again.', 'post update')
         : 'The post could not be updated. Please try again.';

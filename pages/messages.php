@@ -85,6 +85,7 @@ $messagePinNotice = match ($_GET['friend_pin'] ?? '') {
     'updated' => 'Messages friend pins updated.',
     'limit' => 'You can pin up to 3 friends in Messages. Unpin one before adding another.',
     'invalid' => 'That friend is no longer available to pin.',
+    'error' => 'Could not update Messages friend pins. Please try again.',
     default => '',
 };
 $selectedFriend = null;
@@ -178,8 +179,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 mysqli_commit($conn);
             } catch (Throwable $exception) {
-                mysqli_rollback($conn);
-                throw $exception;
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Messages friend pin rollback');
+                }
+                logSafeException($exception, 'Messages friend pin update');
+                header('Location: messages.php?friend_pin=error');
+                exit;
             }
             header('Location: messages.php?friend_pin=updated');
             exit;
@@ -360,7 +367,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $length = preg_match_all('/./us', $messageContent);
         if (!$messageId || $messageContent === '' || $length === false || $length > 2000) {
             http_response_code(422);
-            $error = 'Enter a message of 1â€“2000 characters.';
+            $error = 'Enter a message between 1 and 2000 characters.';
         } else {
             $statement = mysqli_prepare($conn, 'UPDATE messages SET content = ?, edited_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
             mysqli_stmt_bind_param($statement, 'siiiiiiiiiii', $messageContent, $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
@@ -384,19 +391,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Choose a valid message.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
-            mysqli_stmt_bind_param($statement, 'iiiiiiiiiii', $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
-            mysqli_stmt_execute($statement);
-            $deleted = mysqli_stmt_affected_rows($statement);
-            mysqli_stmt_close($statement);
-            if ($deleted === 1) removeNotification($conn, $selectedId, 'message:' . $messageId);
-            if ($deleted !== 1) {
+            $deleted = 0;
+            $deleteFailed = false;
+            try {
+                mysqli_begin_transaction($conn);
+                $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+                mysqli_stmt_bind_param($statement, 'iiiiiiiiiii', $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
+                mysqli_stmt_execute($statement);
+                $deleted = mysqli_stmt_affected_rows($statement);
+                mysqli_stmt_close($statement);
+                if ($deleted === 1) removeNotification($conn, $selectedId, 'message:' . $messageId);
+                mysqli_commit($conn);
+            } catch (Throwable $exception) {
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Message delete rollback');
+                }
+                logSafeException($exception, 'Message delete');
+                http_response_code(500);
+                $error = 'That message could not be deleted. Please try again.';
+                $deleteFailed = true;
+            }
+            if (!$deleteFailed && $deleted !== 1) {
                 http_response_code(404);
                 $error = 'That message could not be deleted.';
-            } elseif ($isJson) {
+            } elseif (!$deleteFailed && $isJson) {
                 echo json_encode(['ok' => true, 'messageId' => $messageId, 'deleted' => true]);
                 exit;
-            } else {
+            } elseif (!$deleteFailed) {
                 header('Location: messages.php?user=' . $selectedId);
                 exit;
             }
@@ -408,47 +431,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Invalid message range.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET is_read = 1 WHERE sender_id = ? AND receiver_id = ? AND id BETWEEN ? AND ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
-            mysqli_stmt_bind_param($statement, 'iiiiiiiiiiii', $selectedId, $currentUserId, $first, $last, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
-            mysqli_stmt_execute($statement);
-            mysqli_stmt_close($statement);
-            markMessageNotificationsRead($conn, $currentUserId, $selectedId, (int) $first, (int) $last);
-            if ($isJson) { echo json_encode(['ok' => true]); exit; }
+            try {
+                mysqli_begin_transaction($conn);
+                $statement = mysqli_prepare($conn, 'UPDATE messages SET is_read = 1 WHERE sender_id = ? AND receiver_id = ? AND id BETWEEN ? AND ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+                mysqli_stmt_bind_param($statement, 'iiiiiiiiiiii', $selectedId, $currentUserId, $first, $last, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
+                mysqli_stmt_execute($statement);
+                mysqli_stmt_close($statement);
+                markMessageNotificationsRead($conn, $currentUserId, $selectedId, (int) $first, (int) $last);
+                mysqli_commit($conn);
+                if ($isJson) { echo json_encode(['ok' => true]); exit; }
+            } catch (Throwable $exception) {
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Message read rollback');
+                }
+                logSafeException($exception, 'Message read update');
+                http_response_code(500);
+                $error = 'Messages could not be marked as read. Please try again.';
+            }
         }
     } elseif ($action === '') {
         $content = is_string($_POST['content'] ?? null) ? trim($_POST['content']) : '';
         $length = preg_match_all('/./us', $content);
         if ($content === '' || $length === false || $length > 2000) {
             http_response_code(422);
-            $error = 'Enter a message of 1–2000 characters.';
+            $error = 'Enter a message between 1 and 2000 characters.';
         } elseif (!consumeSecurityRateLimit($conn, 'message_sender', (string) $currentUserId, 40, 600)) {
             http_response_code(429);
             $error = 'You have sent a lot of messages recently. Wait a little while, then try again.';
         } else {
-            $statement = mysqli_prepare($conn, 'INSERT INTO messages (sender_id, receiver_id, content) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
-            mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $content, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
-            mysqli_stmt_execute($statement);
-            $messageSent = mysqli_stmt_affected_rows($statement) === 1;
-            $newMessageId = (int) mysqli_insert_id($conn);
-            mysqli_stmt_close($statement);
-            if (!$messageSent) {
-                http_response_code(403);
-                $error = 'You can only message a current friend.';
-            } else {
-                $typingClientKey = is_string($_POST['typing_client_key'] ?? null) && preg_match('/^[a-f0-9]{32}$/', $_POST['typing_client_key']) ? $_POST['typing_client_key'] : '';
-                if ($typingClientKey !== '') {
-                    $clearTyping = mysqli_prepare($conn, 'DELETE FROM message_typing WHERE sender_id = ? AND receiver_id = ? AND client_key = ?');
-                    mysqli_stmt_bind_param($clearTyping, 'iis', $currentUserId, $selectedId, $typingClientKey);
-                    mysqli_stmt_execute($clearTyping);
-                    mysqli_stmt_close($clearTyping);
-                }
-                createNotification($conn, $selectedId, $currentUserId, 'message', $newMessageId, null, 'message:' . $newMessageId);
-                if ($isJson) {
-                    echo json_encode(['ok' => true]);
+            try {
+                mysqli_begin_transaction($conn);
+                $statement = mysqli_prepare($conn, 'INSERT INTO messages (sender_id, receiver_id, content) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+                mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $content, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
+                mysqli_stmt_execute($statement);
+                $messageSent = mysqli_stmt_affected_rows($statement) === 1;
+                $newMessageId = (int) mysqli_insert_id($conn);
+                mysqli_stmt_close($statement);
+                if (!$messageSent) {
+                    mysqli_rollback($conn);
+                    http_response_code(403);
+                    $error = 'You can only message a current friend.';
+                } else {
+                    $typingClientKey = is_string($_POST['typing_client_key'] ?? null) && preg_match('/^[a-f0-9]{32}$/', $_POST['typing_client_key']) ? $_POST['typing_client_key'] : '';
+                    if ($typingClientKey !== '') {
+                        $clearTyping = mysqli_prepare($conn, 'DELETE FROM message_typing WHERE sender_id = ? AND receiver_id = ? AND client_key = ?');
+                        mysqli_stmt_bind_param($clearTyping, 'iis', $currentUserId, $selectedId, $typingClientKey);
+                        mysqli_stmt_execute($clearTyping);
+                        mysqli_stmt_close($clearTyping);
+                    }
+                    createNotification($conn, $selectedId, $currentUserId, 'message', $newMessageId, null, 'message:' . $newMessageId);
+                    mysqli_commit($conn);
+                    if ($isJson) {
+                        echo json_encode(['ok' => true]);
+                        exit;
+                    }
+                    header('Location: messages.php?user=' . $selectedId);
                     exit;
                 }
-                header('Location: messages.php?user=' . $selectedId);
-                exit;
+            } catch (Throwable $exception) {
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'message send rollback');
+                }
+                logSafeException($exception, 'message send');
+                http_response_code(500);
+                $error = 'Your message could not be sent. Please try again.';
             }
         }
     } else {

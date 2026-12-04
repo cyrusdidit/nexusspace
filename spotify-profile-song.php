@@ -133,6 +133,7 @@ try {
     mysqli_stmt_close($statement);
     echo json_encode(['saved' => true, 'track' => $track]);
 } catch (Throwable $exception) {
+    logSafeException($exception, 'Spotify profile song request');
     http_response_code(502);
     echo json_encode(['error' => 'Spotify could not complete that request right now.']);
 }
