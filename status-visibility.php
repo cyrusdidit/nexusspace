@@ -38,10 +38,16 @@ if (!isset($columns[$type]) || !in_array($audience, ['friends', 'none'], true)) 
 }
 
 require_once __DIR__ . '/includes/db_connect.php';
-$statement = mysqli_prepare($conn, 'UPDATE users SET ' . $columns[$type] . ' = ? WHERE id = ?');
-$userId = (int) $_SESSION['user_id'];
-mysqli_stmt_bind_param($statement, 'si', $audience, $userId);
-mysqli_stmt_execute($statement);
-mysqli_stmt_close($statement);
+try {
+    $statement = mysqli_prepare($conn, 'UPDATE users SET ' . $columns[$type] . ' = ? WHERE id = ?');
+    $userId = (int) $_SESSION['user_id'];
+    mysqli_stmt_bind_param($statement, 'si', $audience, $userId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
 
-echo json_encode(['ok' => true, 'type' => $type, 'audience' => $audience]);
+    echo json_encode(['ok' => true, 'type' => $type, 'audience' => $audience]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Status visibility update');
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Status visibility could not be updated. Please try again.']);
+}

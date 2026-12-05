@@ -14,6 +14,7 @@ if (!isset($_SESSION['user_id'])) {
 $userId = (int) $_SESSION['user_id'];
 require_once __DIR__ . '/includes/db_connect.php';
 
+try {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
     if (!is_string($token) || !isset($_SESSION['notifications_csrf']) || !hash_equals($_SESSION['notifications_csrf'], $token)) {
@@ -68,3 +69,9 @@ $statement = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM notifications 
 mysqli_stmt_bind_param($statement, 'iiiiiiiiii', $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId); mysqli_stmt_execute($statement);
 $unreadTotal = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total']; mysqli_stmt_close($statement);
 echo json_encode(['ok' => true, 'notifications' => $rows, 'unreadTotal' => $unreadTotal]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Notifications request');
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Notifications are temporarily unavailable. Please try again.']);
+    exit;
+}

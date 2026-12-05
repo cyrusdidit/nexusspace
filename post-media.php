@@ -25,6 +25,8 @@ require_once __DIR__ . '/includes/db_connect.php';
 
 $viewerId = (int) ($_SESSION['user_id'] ?? 0);
 $mediaPath = 'uploads/posts/' . $filename;
+$post = null;
+try {
 $statement = mysqli_prepare(
     $conn,
     "SELECT p.id, p.user_id, p.visibility FROM posts p LEFT JOIN post_media pm ON pm.post_id = p.id AND pm.media_path = ? WHERE (p.media_path = ? OR pm.id IS NOT NULL) AND p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) LIMIT 1"
@@ -33,6 +35,11 @@ mysqli_stmt_bind_param($statement, 'ssiiiii', $mediaPath, $mediaPath, $viewerId,
 mysqli_stmt_execute($statement);
 $post = mysqli_fetch_assoc(mysqli_stmt_get_result($statement));
 mysqli_stmt_close($statement);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Post media authorization');
+    http_response_code(500);
+    exit;
+}
 
 if (!$post) {
     http_response_code(404);

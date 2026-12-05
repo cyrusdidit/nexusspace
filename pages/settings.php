@@ -24,12 +24,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'disco
         http_response_code(403);
         $error = 'Please refresh the page and try again.';
     } else {
-        $statement = mysqli_prepare($conn, 'DELETE FROM steam_connections WHERE user_id = ?');
-        mysqli_stmt_bind_param($statement, 'i', $currentUserId);
-        mysqli_stmt_execute($statement);
-        mysqli_stmt_close($statement);
-        header('Location: settings.php?steam=disconnected');
-        exit;
+        try {
+            $statement = mysqli_prepare($conn, 'DELETE FROM steam_connections WHERE user_id = ?');
+            mysqli_stmt_bind_param($statement, 'i', $currentUserId);
+            mysqli_stmt_execute($statement);
+            mysqli_stmt_close($statement);
+            header('Location: settings.php?steam=disconnected');
+            exit;
+        } catch (Throwable $exception) {
+            logSafeException($exception, 'Steam disconnect');
+            http_response_code(500);
+            $error = 'Steam could not be disconnected. Please try again.';
+        }
     }
 }
 
@@ -39,18 +45,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'disco
         http_response_code(403);
         $error = 'Please refresh the page and try again.';
     } else {
-        mysqli_begin_transaction($conn);
-        $statement = mysqli_prepare($conn, 'DELETE FROM spotify_connections WHERE user_id = ?');
-        mysqli_stmt_bind_param($statement, 'i', $currentUserId);
-        mysqli_stmt_execute($statement);
-        mysqli_stmt_close($statement);
-        $statement = mysqli_prepare($conn, 'UPDATE users SET spotify_track_id = NULL, profile_song_name = NULL, profile_song_artist = NULL, profile_song_image_url = NULL, profile_song_url = NULL WHERE id = ?');
-        mysqli_stmt_bind_param($statement, 'i', $currentUserId);
-        mysqli_stmt_execute($statement);
-        mysqli_stmt_close($statement);
-        mysqli_commit($conn);
-        header('Location: settings.php?spotify=disconnected');
-        exit;
+        $transactionActive = false;
+        try {
+            mysqli_begin_transaction($conn);
+            $transactionActive = true;
+            $statement = mysqli_prepare($conn, 'DELETE FROM spotify_connections WHERE user_id = ?');
+            mysqli_stmt_bind_param($statement, 'i', $currentUserId);
+            mysqli_stmt_execute($statement);
+            mysqli_stmt_close($statement);
+            $statement = mysqli_prepare($conn, 'UPDATE users SET spotify_track_id = NULL, profile_song_name = NULL, profile_song_artist = NULL, profile_song_image_url = NULL, profile_song_url = NULL WHERE id = ?');
+            mysqli_stmt_bind_param($statement, 'i', $currentUserId);
+            mysqli_stmt_execute($statement);
+            mysqli_stmt_close($statement);
+            mysqli_commit($conn);
+            $transactionActive = false;
+            header('Location: settings.php?spotify=disconnected');
+            exit;
+        } catch (Throwable $exception) {
+            if ($transactionActive) {
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Spotify disconnect rollback');
+                }
+            }
+            logSafeException($exception, 'Spotify disconnect');
+            http_response_code(500);
+            $error = 'Spotify could not be disconnected. Please try again.';
+        }
     }
 }
 
@@ -65,19 +87,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'unblo
         http_response_code(422);
         $error = 'Choose a valid blocked user.';
     } else {
-        $statement = mysqli_prepare($conn, 'DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?');
-        mysqli_stmt_bind_param($statement, 'ii', $currentUserId, $blockedUserId);
-        mysqli_stmt_execute($statement);
-        $unblocked = mysqli_stmt_affected_rows($statement) === 1;
-        mysqli_stmt_close($statement);
+        try {
+            $statement = mysqli_prepare($conn, 'DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?');
+            mysqli_stmt_bind_param($statement, 'ii', $currentUserId, $blockedUserId);
+            mysqli_stmt_execute($statement);
+            $unblocked = mysqli_stmt_affected_rows($statement) === 1;
+            mysqli_stmt_close($statement);
 
-        if ($unblocked) {
-            header('Location: settings.php?unblocked=1');
-            exit;
+            if ($unblocked) {
+                header('Location: settings.php?unblocked=1');
+                exit;
+            }
+
+            http_response_code(404);
+            $error = 'That user is not in your blocked list.';
+        } catch (Throwable $exception) {
+            logSafeException($exception, 'Unblock user');
+            http_response_code(500);
+            $error = 'That user could not be unblocked. Please try again.';
         }
-
-        http_response_code(404);
-        $error = 'That user is not in your blocked list.';
     }
 }
 

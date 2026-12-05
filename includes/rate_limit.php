@@ -28,7 +28,11 @@ function consumeSecurityRateLimit(mysqli $conn, string $scope, string $subject, 
     mysqli_stmt_close($statement);
 
     if (random_int(1, 50) === 1) {
-        mysqli_query($conn, 'DELETE FROM security_rate_limits WHERE window_started_at < UTC_TIMESTAMP() - INTERVAL 1 DAY ORDER BY window_started_at ASC LIMIT 500');
+        try {
+            mysqli_query($conn, 'DELETE FROM security_rate_limits WHERE window_started_at < UTC_TIMESTAMP() - INTERVAL 1 DAY ORDER BY window_started_at ASC LIMIT 500');
+        } catch (Throwable $exception) {
+            logSafeException($exception, 'Security rate limit cleanup');
+        }
     }
 
     return (int) ($row['attempts'] ?? ($limit + 1)) <= $limit;

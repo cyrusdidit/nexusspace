@@ -17,6 +17,7 @@ require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/steam.php';
 require_once __DIR__ . '/includes/spotify.php';
 
+try {
 $currentUserId = (int) $_SESSION['user_id'];
 if (!consumeSecurityRateLimit($conn, 'profile_activity', (string) $currentUserId, 60, 60)) {
     header('Retry-After: 60');
@@ -121,3 +122,8 @@ echo json_encode([
         'elapsed_seconds' => max(0, time() - (strtotime((string) $activity['current_game_started_at']) ?: time())),
     ] : null,
 ]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Profile social activity');
+    http_response_code(500);
+    echo json_encode(['error' => 'Profile activity could not be loaded. Please try again.']);
+}

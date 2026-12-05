@@ -144,8 +144,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
         }
         mysqli_commit($conn);
     } catch (Throwable $exception) {
-        mysqli_rollback($conn);
-        throw $exception;
+        try {
+            mysqli_rollback($conn);
+        } catch (Throwable $rollbackException) {
+            logSafeException($rollbackException, 'Dashboard friend pin rollback');
+        }
+        logSafeException($exception, 'Dashboard friend pin update');
+        header('Location: index.php?friend_pin=error');
+        exit;
     }
     header('Location: index.php?friend_pin=updated');
     exit;
@@ -430,9 +436,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
         } else {
             $authorId = (int) $_SESSION['user_id'];
             $storedMedia = [];
+            $postTransactionActive = false;
             try {
                 $storedMedia = storePostMediaBatch($postUpload, $authorId);
                 mysqli_begin_transaction($conn);
+                $postTransactionActive = true;
                 $statement = mysqli_prepare($conn, 'INSERT INTO posts (user_id, title, content, visibility) VALUES (?, ?, ?, ?)');
                 mysqli_stmt_bind_param($statement, 'isss', $authorId, $postTitle, $postContent, $postVisibility);
                 mysqli_stmt_execute($statement);
@@ -445,6 +453,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
                     mysqli_stmt_close($statement);
                 }
                 mysqli_commit($conn);
+                $postTransactionActive = false;
                 if ($postJson) {
                     header('Content-Type: application/json; charset=utf-8');
                     echo json_encode(['ok' => true, 'postId' => $newPostId]);
@@ -453,7 +462,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
                 header('Location: index.php');
                 exit;
             } catch (Throwable $exception) {
-                @mysqli_rollback($conn);
+                if ($postTransactionActive) {
+                    try {
+                        mysqli_rollback($conn);
+                    } catch (Throwable $rollbackException) {
+                        logSafeException($rollbackException, 'Post publish rollback');
+                    }
+                }
                 foreach ($storedMedia as $media) deletePostMedia($media['path'], $authorId);
                 if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) {
                     logSafeException($exception, 'post publish');
@@ -722,7 +737,7 @@ if (isset($_SESSION['user_id'])) {
                     <div class="panel-heading">
                         <a class="friends-link" id="friends-heading" href="pages/messages.php">Friends <span class="friends-unread-total" data-unread-total hidden></span></a>
                     </div>
-                    <?php if (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'limit'): ?><p class="dashboard-friend-pin-notice" role="status">You can pin up to 3 friends. Unpin one before adding another.</p><?php elseif (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'updated'): ?><p class="dashboard-friend-pin-notice" role="status">Dashboard friend pins updated.</p><?php endif; ?>
+                    <?php if (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'limit'): ?><p class="dashboard-friend-pin-notice" role="status">You can pin up to 3 friends. Unpin one before adding another.</p><?php elseif (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'updated'): ?><p class="dashboard-friend-pin-notice" role="status">Dashboard friend pins updated.</p><?php elseif (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'error'): ?><p class="dashboard-friend-pin-notice" role="status">Could not update dashboard friend pins. Please try again.</p><?php endif; ?>
                     <ul class="friends-list">
                         <?php foreach ($topFriends as $friend): ?>
                             <?php

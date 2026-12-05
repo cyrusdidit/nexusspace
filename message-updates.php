@@ -21,6 +21,7 @@ $userId = (int) $_SESSION['user_id'];
 session_write_close();
 require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/rate_limit.php';
+try {
 if (!consumeSecurityRateLimit($conn, 'message_updates_user', (string) $userId, 120, 60)) {
     header('Retry-After: 60');
     http_response_code(429);
@@ -30,6 +31,7 @@ if (!consumeSecurityRateLimit($conn, 'message_updates_user', (string) $userId, 1
 
 // Use a single snapshot so counts and the incoming-message cursor agree.
 mysqli_begin_transaction($conn, MYSQLI_TRANS_START_READ_ONLY | MYSQLI_TRANS_START_WITH_CONSISTENT_SNAPSHOT);
+$transactionActive = true;
 try {
     $statement = mysqli_prepare($conn, 'SELECT COALESCE(MAX(m.id), 0) AS latest_id FROM messages m WHERE m.receiver_id = ? AND m.deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = m.sender_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = m.sender_id AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = m.sender_id) OR (b.blocker_id = m.sender_id AND b.blocked_id = ?))');
     mysqli_stmt_bind_param($statement, 'iiiii', $userId, $userId, $userId, $userId, $userId);
@@ -43,11 +45,14 @@ try {
     $senders = mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC);
     mysqli_stmt_close($statement);
     mysqli_commit($conn);
+    $transactionActive = false;
 } catch (Throwable $error) {
-    try {
-        mysqli_rollback($conn);
-    } catch (Throwable $rollbackError) {
-        logSafeException($rollbackError, 'message updates rollback');
+    if ($transactionActive) {
+        try {
+            mysqli_rollback($conn);
+        } catch (Throwable $rollbackError) {
+            logSafeException($rollbackError, 'message updates rollback');
+        }
     }
     logSafeException($error, 'message updates');
     http_response_code(500);
@@ -65,3 +70,8 @@ foreach ($senders as &$sender) {
 }
 unset($sender);
 echo json_encode(['userId' => $userId, 'latestIncomingId' => $latestId, 'totalUnread' => $totalUnread, 'senders' => $senders]);
+} catch (Throwable $error) {
+    logSafeException($error, 'message updates request');
+    http_response_code(500);
+    echo json_encode(['error' => 'Messages could not be refreshed right now.']);
+}

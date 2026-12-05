@@ -28,21 +28,27 @@ if (!in_array($state, $allowedStates, true)) {
 
 $userId = (int) $_SESSION['user_id'];
 $isActive = ($_POST['active'] ?? '') === '1';
-if ($isActive) {
-    markAuthenticatedSessionActive();
-    $statement = mysqli_prepare($conn, "UPDATE users SET activity_state = 'online', last_active_at = NOW() WHERE id = ?");
-} else {
-    $statement = mysqli_prepare($conn, "UPDATE users SET activity_state = CASE WHEN last_active_at IS NULL OR TIMESTAMPDIFF(SECOND, last_active_at, NOW()) >= 600 THEN 'offline' WHEN TIMESTAMPDIFF(SECOND, last_active_at, NOW()) >= 300 THEN 'idle' ELSE 'online' END WHERE id = ?");
+header('Content-Type: application/json; charset=utf-8');
+try {
+    if ($isActive) {
+        markAuthenticatedSessionActive();
+        $statement = mysqli_prepare($conn, "UPDATE users SET activity_state = 'online', last_active_at = NOW() WHERE id = ?");
+    } else {
+        $statement = mysqli_prepare($conn, "UPDATE users SET activity_state = CASE WHEN last_active_at IS NULL OR TIMESTAMPDIFF(SECOND, last_active_at, NOW()) >= 600 THEN 'offline' WHEN TIMESTAMPDIFF(SECOND, last_active_at, NOW()) >= 300 THEN 'idle' ELSE 'online' END WHERE id = ?");
+    }
+    mysqli_stmt_bind_param($statement, 'i', $userId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+
+    $statement = mysqli_prepare($conn, 'SELECT activity_state FROM users WHERE id = ? LIMIT 1');
+    mysqli_stmt_bind_param($statement, 'i', $userId);
+    mysqli_stmt_execute($statement);
+    $savedState = mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['activity_state'] ?? 'offline';
+    mysqli_stmt_close($statement);
+
+    echo json_encode(['ok' => true, 'state' => $savedState]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Activity status update');
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Activity status could not be updated. Please try again.']);
 }
-mysqli_stmt_bind_param($statement, 'i', $userId);
-mysqli_stmt_execute($statement);
-mysqli_stmt_close($statement);
-
-$statement = mysqli_prepare($conn, 'SELECT activity_state FROM users WHERE id = ? LIMIT 1');
-mysqli_stmt_bind_param($statement, 'i', $userId);
-mysqli_stmt_execute($statement);
-$savedState = mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['activity_state'] ?? 'offline';
-mysqli_stmt_close($statement);
-
-header('Content-Type: application/json');
-echo json_encode(['ok' => true, 'state' => $savedState]);

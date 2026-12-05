@@ -17,6 +17,7 @@ require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/spotify.php';
 
+try {
 $userId = (int) $_SESSION['user_id'];
 if (!consumeSecurityRateLimit($conn, 'spotify_activity', (string) $userId, 30, 60)) {
     header('Retry-After: 60');
@@ -86,4 +87,9 @@ try {
     logSafeException($exception, 'Spotify activity request');
     http_response_code(502);
     echo json_encode(['active' => false, 'connected' => true, 'error' => 'Spotify activity is temporarily unavailable.']);
+}
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Spotify activity database request');
+    http_response_code(500);
+    echo json_encode(['active' => false, 'error' => 'Spotify activity could not be loaded. Please try again.']);
 }

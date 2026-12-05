@@ -600,7 +600,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                 exit;
             }
         } catch (Throwable $exception) {
-            mysqli_rollback($conn);
+            try {
+                mysqli_rollback($conn);
+            } catch (Throwable $rollbackException) {
+                logSafeException($rollbackException, 'Top 8 update rollback');
+            }
+            logSafeException($exception, 'Top 8 update');
             $topEightError = 'Could not save your Top 8. Please try again.';
         }
     }
@@ -737,7 +742,12 @@ if ($user && !$isOwnProfile) {
                 header('Location: profile.php?id=' . $userId);
                 exit;
             } catch (mysqli_sql_exception $exception) {
-                mysqli_rollback($conn);
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Friend action rollback');
+                }
+                logSafeException($exception, 'Friend action');
                 $friendError = 'Could not update the friend request. Please try again.';
             }
         }

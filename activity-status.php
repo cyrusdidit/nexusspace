@@ -16,6 +16,7 @@ require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/activity.php';
 require_once __DIR__ . '/includes/rate_limit.php';
 
+try {
 $currentUserId = (int) $_SESSION['user_id'];
 if (!consumeSecurityRateLimit($conn, 'activity_status', (string) $currentUserId, 120, 60)) {
     header('Retry-After: 60');
@@ -48,3 +49,9 @@ echo json_encode([
     'state' => $state,
     'label' => activityStatusLabel($state, $user['last_active_at'] ?? null),
 ]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Activity status request');
+    http_response_code(500);
+    echo json_encode(['error' => 'Profile presence could not be loaded. Please try again.']);
+    exit;
+}

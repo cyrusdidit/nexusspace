@@ -16,6 +16,7 @@ require_once __DIR__ . '/includes/db_connect.php';
 require_once __DIR__ . '/includes/rate_limit.php';
 require_once __DIR__ . '/includes/steam.php';
 
+try {
 $userId = (int) $_SESSION['user_id'];
 if (!consumeSecurityRateLimit($conn, 'steam_activity', (string) $userId, 30, 60)) {
     header('Retry-After: 60');
@@ -74,4 +75,9 @@ try {
     logSafeException($exception, 'Steam activity request');
     http_response_code(502);
     echo json_encode(['active' => false, 'connected' => true, 'error' => 'Steam activity is temporarily unavailable.']);
+}
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Steam activity database request');
+    http_response_code(500);
+    echo json_encode(['active' => false, 'error' => 'Steam activity could not be loaded. Please try again.']);
 }

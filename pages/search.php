@@ -28,7 +28,9 @@ $error = '';
 $users = [];
 $hasMore = false;
 $searchRateLimited = false;
+$searchFailed = false;
 
+try {
 if (strlen($query) > 50) {
     $error = 'Use 50 characters or fewer.';
 } elseif ($query !== '') {
@@ -50,9 +52,15 @@ if (strlen($query) > 50) {
         $users = array_slice($users, 0, 50);
     }
 }
+} catch (Throwable $exception) {
+    logSafeException($exception, 'User search');
+    $searchFailed = true;
+    $error = 'Search could not be completed. Please try again.';
+    http_response_code(500);
+}
 if ($searchRateLimited) http_response_code(429);
 if ($isJson) {
-    if ($error !== '') {
+    if ($error !== '' && !$searchFailed) {
         http_response_code($searchRateLimited ? 429 : 422);
     }
     foreach ($users as &$user) {

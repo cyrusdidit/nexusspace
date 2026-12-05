@@ -30,6 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reason = is_string($_POST['reason'] ?? null) ? trim($_POST['reason']) : '';
         $adminResponse = is_string($_POST['admin_response'] ?? null) ? trim($_POST['admin_response']) : '';
 
+        $transactionActive = false;
         try {
             if (!$postId) {
                 http_response_code(422);
@@ -80,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $error = 'Keep the response under 1,000 characters.';
                 } else {
                     mysqli_begin_transaction($conn);
+                    $transactionActive = true;
                     $statement = mysqli_prepare($conn, 'UPDATE posts SET admin_removed_at = NULL WHERE id = ? AND admin_removed_at IS NOT NULL');
                     mysqli_stmt_bind_param($statement, 'i', $postId);
                     mysqli_stmt_execute($statement);
@@ -93,6 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         mysqli_stmt_close($statement);
                     }
                     mysqli_commit($conn);
+                    $transactionActive = false;
                     header('Location: post-moderation.php?restored=' . ($restored ? '1' : '0'));
                     exit;
                 }
@@ -120,7 +123,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'You cannot perform that moderation action.';
             }
         } catch (mysqli_sql_exception $exception) {
-            error_log('NexusSpace post moderation failed with database error code ' . (int) $exception->getCode() . '.');
+            if ($transactionActive) {
+                try {
+                    mysqli_rollback($conn);
+                } catch (Throwable $rollbackException) {
+                    logSafeException($rollbackException, 'Post moderation rollback');
+                }
+            }
+            logSafeException($exception, 'Post moderation');
             $error = $action === 'appeal' ? 'Your appeal could not be saved. It may already be under review.' : 'The moderation action could not be completed.';
         }
     }

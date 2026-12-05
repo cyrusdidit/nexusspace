@@ -48,11 +48,13 @@ $title = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
 $commentId = filter_var($_POST['comment_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $newMediaFiles = [];
 $replacedMediaPath = null;
+$transactionActive = false;
 
 try {
     if ($action === 'toggle_post_pin') {
         if ($postOwnerId !== $viewerId || ($_POST['context'] ?? '') !== 'profile') postActionResponse(['ok' => false, 'error' => 'Only the post creator can pin posts on their profile.'], 403);
         mysqli_begin_transaction($conn);
+        $transactionActive = true;
         $ownerLock = mysqli_prepare($conn, 'SELECT id FROM users WHERE id = ? FOR UPDATE');
         mysqli_stmt_bind_param($ownerLock, 'i', $viewerId);
         mysqli_stmt_execute($ownerLock);
@@ -65,6 +67,7 @@ try {
         mysqli_stmt_close($postLock);
         if (!$ownerExists || !$lockedPost) {
             mysqli_rollback($conn);
+            $transactionActive = false;
             postActionResponse(['ok' => false, 'error' => 'That post is no longer available.'], 404);
         }
         if ($lockedPost['pinned_at'] !== null) {
@@ -78,6 +81,7 @@ try {
             mysqli_stmt_close($countStatement);
             if ($pinnedCount >= 3) {
                 mysqli_rollback($conn);
+                $transactionActive = false;
                 postActionResponse(['ok' => false, 'error' => 'You can pin up to three posts on your profile. Unpin one first.'], 409);
             }
             $statement = mysqli_prepare($conn, 'UPDATE posts SET pinned_at = UTC_TIMESTAMP(6) WHERE id = ? AND user_id = ? AND pinned_at IS NULL');
@@ -86,6 +90,7 @@ try {
         mysqli_stmt_execute($statement);
         mysqli_stmt_close($statement);
         mysqli_commit($conn);
+        $transactionActive = false;
         $stateStatement = mysqli_prepare($conn, 'SELECT pinned_at, (SELECT COUNT(*) FROM posts pinned WHERE pinned.user_id = p.user_id AND pinned.pinned_at IS NOT NULL AND pinned.admin_removed_at IS NULL) AS pinned_post_count FROM posts p WHERE p.id = ? AND p.user_id = ? AND p.admin_removed_at IS NULL LIMIT 1');
         mysqli_stmt_bind_param($stateStatement, 'ii', $postId, $viewerId);
         mysqli_stmt_execute($stateStatement);
@@ -126,6 +131,7 @@ try {
         $newMediaFiles = storePostMediaBatch($upload, $viewerId);
         $nextOrder = count($post['media']);
         mysqli_begin_transaction($conn);
+        $transactionActive = true;
         foreach ($newMediaFiles as $offset => $media) {
             $sortOrder = $nextOrder + $offset;
             $statement = mysqli_prepare($conn, 'INSERT INTO post_media (post_id, media_path, media_type, sort_order) VALUES (?, ?, ?, ?)');
@@ -134,6 +140,7 @@ try {
             mysqli_stmt_close($statement);
         }
         mysqli_commit($conn);
+        $transactionActive = false;
     } elseif ($action === 'replace_media') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can replace media.'], 403);
         if (!consumeSecurityRateLimit($conn, 'post_upload_user', (string) $viewerId, 20, 3600)) postActionResponse(['ok' => false, 'error' => 'You have uploaded a lot of media recently. Wait a while, then try again.'], 429);
@@ -164,6 +171,7 @@ try {
         $targetId = (int) $post['media'][$targetIndex]['id'];
         $targetOrder = (int) $post['media'][$targetIndex]['sort_order'];
         mysqli_begin_transaction($conn);
+        $transactionActive = true;
         $temporaryOrder = 255;
         $statement = mysqli_prepare($conn, 'UPDATE post_media SET sort_order = ? WHERE id = ? AND post_id = ?');
         mysqli_stmt_bind_param($statement, 'iii', $temporaryOrder, $mediaId, $postId);
@@ -174,6 +182,7 @@ try {
         mysqli_stmt_execute($statement);
         mysqli_stmt_close($statement);
         mysqli_commit($conn);
+        $transactionActive = false;
     } elseif ($action === 'remove_media') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can remove its media.'], 403);
         $mediaId = filter_var($_POST['media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -259,6 +268,7 @@ try {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can remove deleted comments.'], 403);
         if (!$commentId) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment.'], 422);
         mysqli_begin_transaction($conn);
+        $transactionActive = true;
         $statement = mysqli_prepare($conn, 'SELECT id, parent_id FROM post_comments WHERE id = ? AND post_id = ? AND deleted_at IS NOT NULL LIMIT 1 FOR UPDATE');
         mysqli_stmt_bind_param($statement, 'ii', $commentId, $postId);
         mysqli_stmt_execute($statement);
@@ -266,6 +276,7 @@ try {
         mysqli_stmt_close($statement);
         if (!$deletedComment) {
             mysqli_rollback($conn);
+            $transactionActive = false;
             postActionResponse(['ok' => false, 'error' => 'That deleted comment is no longer available.'], 404);
         }
         if ($deletedComment['parent_id'] === null) {
@@ -279,10 +290,12 @@ try {
         mysqli_stmt_execute($statement);
         mysqli_stmt_close($statement);
         mysqli_commit($conn);
+        $transactionActive = false;
     } elseif ($action === 'toggle_pin') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can pin comments.'], 403);
         if (!$commentId) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment.'], 422);
         mysqli_begin_transaction($conn);
+        $transactionActive = true;
         $statement = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? FOR UPDATE');
         mysqli_stmt_bind_param($statement, 'i', $postId);
         mysqli_stmt_execute($statement);
@@ -294,6 +307,7 @@ try {
         mysqli_stmt_close($statement);
         if (!$comment) {
             mysqli_rollback($conn);
+            $transactionActive = false;
             postActionResponse(['ok' => false, 'error' => 'That comment cannot be pinned.'], 422);
         }
         if ($comment['pinned_at']) {
@@ -306,6 +320,7 @@ try {
             mysqli_stmt_close($statement);
             if ($total >= 5) {
                 mysqli_rollback($conn);
+                $transactionActive = false;
                 postActionResponse(['ok' => false, 'error' => 'A post can have up to five pinned comments. Unpin one first.'], 422);
             }
             $statement = mysqli_prepare($conn, 'UPDATE post_comments SET pinned_at = NOW(6) WHERE id = ?');
@@ -316,9 +331,17 @@ try {
         if ($comment['pinned_at']) removeNotification($conn, (int) $comment['user_id'], 'comment_pin:' . $commentId);
         else createNotification($conn, (int) $comment['user_id'], $viewerId, 'comment_pin', (int) $commentId, (int) $postId, 'comment_pin:' . $commentId, true);
         mysqli_commit($conn);
+        $transactionActive = false;
     }
 } catch (Throwable $exception) {
-    if (mysqli_errno($conn)) @mysqli_rollback($conn);
+    if ($transactionActive) {
+        try {
+            mysqli_rollback($conn);
+            $transactionActive = false;
+        } catch (Throwable $rollbackException) {
+            logSafeException($rollbackException, 'Post action rollback');
+        }
+    }
     foreach ($newMediaFiles as $media) deletePostMedia($media['path'], $viewerId);
     if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) {
         logSafeException($exception, 'post update');

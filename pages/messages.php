@@ -203,6 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode(['ok' => false, 'error' => 'Choose a current friend to message.']);
             exit;
         }
+        try {
         if ($action === 'typing') {
             if (!consumeSecurityRateLimit($conn, 'typing_update', (string) $currentUserId, 90, 60)) {
                 http_response_code(429);
@@ -227,6 +228,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mysqli_stmt_bind_param($statement, 'iisiiiiiiii', $currentUserId, $selectedId, $clientKey, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
             mysqli_stmt_execute($statement);
             mysqli_stmt_close($statement);
+        }
+        } catch (Throwable $exception) {
+            logSafeException($exception, 'Message typing update');
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'Typing status could not be updated. Please try again.']);
+            exit;
         }
         echo json_encode(['ok' => true]);
         exit;
@@ -349,17 +356,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Use 50 characters or fewer.';
         } else {
-            $statement = mysqli_prepare($conn, "UPDATE friends f JOIN friends reciprocal ON reciprocal.user_id = f.friend_id AND reciprocal.friend_id = f.user_id SET f.nickname = NULLIF(?, '') WHERE f.user_id = ? AND f.friend_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))");
-            mysqli_stmt_bind_param($statement, 'siiiiii', $nickname, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId);
-            mysqli_stmt_execute($statement);
-            mysqli_stmt_close($statement);
-            $displayName = $nickname !== '' ? $nickname : $selectedFriend['username'];
-            if ($isJson) {
-                echo json_encode(['ok' => true, 'nickname' => $nickname, 'displayName' => $displayName, 'username' => $selectedFriend['username']]);
+            try {
+                $statement = mysqli_prepare($conn, "UPDATE friends f JOIN friends reciprocal ON reciprocal.user_id = f.friend_id AND reciprocal.friend_id = f.user_id SET f.nickname = NULLIF(?, '') WHERE f.user_id = ? AND f.friend_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))");
+                mysqli_stmt_bind_param($statement, 'siiiiii', $nickname, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId);
+                mysqli_stmt_execute($statement);
+                mysqli_stmt_close($statement);
+                $displayName = $nickname !== '' ? $nickname : $selectedFriend['username'];
+                if ($isJson) {
+                    echo json_encode(['ok' => true, 'nickname' => $nickname, 'displayName' => $displayName, 'username' => $selectedFriend['username']]);
+                    exit;
+                }
+                header('Location: messages.php?user=' . $selectedId);
                 exit;
+            } catch (Throwable $exception) {
+                logSafeException($exception, 'Message nickname update');
+                http_response_code(500);
+                $error = 'The nickname could not be updated. Please try again.';
             }
-            header('Location: messages.php?user=' . $selectedId);
-            exit;
         }
     } elseif ($action === 'edit_message') {
         $messageId = filter_var($_POST['message_id'] ?? 0, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
@@ -369,20 +382,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             http_response_code(422);
             $error = 'Enter a message between 1 and 2000 characters.';
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE messages SET content = ?, edited_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
-            mysqli_stmt_bind_param($statement, 'siiiiiiiiiii', $messageContent, $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
-            mysqli_stmt_execute($statement);
-            $updated = mysqli_stmt_affected_rows($statement);
-            mysqli_stmt_close($statement);
-            if ($updated !== 1) {
-                http_response_code(404);
-                $error = 'That message could not be edited.';
-            } elseif ($isJson) {
-                echo json_encode(['ok' => true, 'messageId' => $messageId, 'content' => $messageContent, 'edited' => true]);
-                exit;
-            } else {
-                header('Location: messages.php?user=' . $selectedId);
-                exit;
+            try {
+                $statement = mysqli_prepare($conn, 'UPDATE messages SET content = ?, edited_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = ? AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = ? AND reciprocal.friend_id = ?)) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = ?) OR (b.blocker_id = ? AND b.blocked_id = ?))');
+                mysqli_stmt_bind_param($statement, 'siiiiiiiiiii', $messageContent, $messageId, $currentUserId, $selectedId, $currentUserId, $selectedId, $selectedId, $currentUserId, $currentUserId, $selectedId, $selectedId, $currentUserId);
+                mysqli_stmt_execute($statement);
+                $updated = mysqli_stmt_affected_rows($statement);
+                mysqli_stmt_close($statement);
+                if ($updated !== 1) {
+                    http_response_code(404);
+                    $error = 'That message could not be edited.';
+                } elseif ($isJson) {
+                    echo json_encode(['ok' => true, 'messageId' => $messageId, 'content' => $messageContent, 'edited' => true]);
+                    exit;
+                } else {
+                    header('Location: messages.php?user=' . $selectedId);
+                    exit;
+                }
+            } catch (Throwable $exception) {
+                logSafeException($exception, 'Message edit');
+                http_response_code(500);
+                $error = 'That message could not be edited. Please try again.';
             }
         }
     } elseif ($action === 'delete_message') {

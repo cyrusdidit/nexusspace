@@ -243,7 +243,11 @@ function saveProfileCustomization(
         mysqli_commit($conn);
         return $revision;
     } catch (Throwable $error) {
-        mysqli_rollback($conn);
+        try {
+            mysqli_rollback($conn);
+        } catch (Throwable $rollbackError) {
+            logSafeException($rollbackError, 'Profile customization rollback');
+        }
         throw $error;
     }
 }

@@ -17,6 +17,7 @@ function postUpdatesResponse(array $payload, int $status = 200): never
     exit;
 }
 
+try {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') postUpdatesResponse(['ok' => false, 'error' => 'Method not allowed.'], 405);
 if (!isset($_SESSION['user_id'])) postUpdatesResponse(['ok' => false, 'error' => 'Log in again to continue.'], 401);
 
@@ -112,3 +113,7 @@ foreach ($posts as $postId => $post) {
 }
 
 postUpdatesResponse(['ok' => true, 'posts' => $payload, 'availableIds' => array_keys($posts), 'hasMore' => $hasMore]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Post updates request');
+    postUpdatesResponse(['ok' => false, 'error' => 'Posts could not be refreshed. Please try again.'], 500);
+}
