@@ -19,6 +19,9 @@ require_once __DIR__ . '/includes/spotify.php';
 
 try {
 $currentUserId = (int) $_SESSION['user_id'];
+// Polling may call external providers, so release the session before database
+// reads and Steam refresh work begin.
+session_write_close();
 if (!consumeSecurityRateLimit($conn, 'profile_activity', (string) $currentUserId, 60, 60)) {
     header('Retry-After: 60');
     http_response_code(429);
@@ -67,7 +70,11 @@ if ($steamStatusVisible && steamIsConfigured()) {
     $steamConnection = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: null;
     mysqli_stmt_close($statement);
 
-    if ($steamConnection && (int) ($steamConnection['activity_age_seconds'] ?? 999) >= 10) {
+    // The viewer-level limit above does not constrain a popular profile's
+    // aggregate provider traffic, so cap Steam refreshes per profile as well.
+    if ($steamConnection
+        && (int) ($steamConnection['activity_age_seconds'] ?? 999) >= 10
+        && consumeSecurityRateLimit($conn, 'steam_profile_target', (string) $profileUserId, 6, 60)) {
         try {
             $player = steamPlayerSummary((string) $steamConnection['steam_id']);
             if ($player) {

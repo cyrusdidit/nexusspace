@@ -10,6 +10,7 @@ $state = is_string($_GET['state'] ?? null) ? $_GET['state'] : '';
 $code = is_string($_GET['code'] ?? null) ? $_GET['code'] : '';
 $oauth = null;
 $sessionUserId = consumeProviderAuthState('spotify', $state);
+session_write_close();
 
 if ($state !== '' && $sessionUserId !== null) {
     $statement = mysqli_prepare($conn, 'SELECT user_id, code_verifier, expires_at FROM spotify_oauth_requests WHERE state = ? LIMIT 1');

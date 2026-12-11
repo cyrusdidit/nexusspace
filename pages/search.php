@@ -20,6 +20,10 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
+$currentUserId = (int) $_SESSION['user_id'];
+$securityToken = $isJson ? '' : securityCsrfToken();
+session_write_close();
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/../includes/rate_limit.php';
 
@@ -34,7 +38,6 @@ try {
 if (strlen($query) > 50) {
     $error = 'Use 50 characters or fewer.';
 } elseif ($query !== '') {
-    $currentUserId = (int) $_SESSION['user_id'];
     if (!consumeSecurityRateLimit($conn, 'user_search', (string) $currentUserId, 60, 60)) {
         $searchRateLimited = true;
         $error = 'You are searching too quickly. Wait a minute, then try again.';
@@ -80,7 +83,7 @@ if ($isJson) {
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
     <script src="../assets/js/activity.js?v=<?= filemtime(__DIR__ . '/../assets/js/activity.js') ?>" defer></script>
 </head>
-<body data-activity-endpoint="../activity-ping.php" data-security-csrf="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+<body data-activity-endpoint="../activity-ping.php" data-security-csrf="<?= htmlspecialchars($securityToken, ENT_QUOTES, 'UTF-8') ?>">
     <main class="card">
         <h1>Find users</h1>
         <form class="user-search" role="search" method="get" action="search.php">

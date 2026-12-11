@@ -510,8 +510,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     }
 }
 
-if (isset($_SESSION['user_id'])) {
-    $userId = (int) $_SESSION['user_id'];
+$isLoggedIn = isset($_SESSION['user_id']);
+$dashboardUserId = $isLoggedIn ? (int) $_SESSION['user_id'] : 0;
+$dashboardUsername = $isLoggedIn ? (string) ($_SESSION['username'] ?? '') : '';
+$dashboardPostCsrf = (string) $_SESSION['posts_csrf'];
+$dashboardNotificationsCsrf = (string) $_SESSION['notifications_csrf'];
+$dashboardAppearanceCsrf = (string) $_SESSION['dashboard_appearance_csrf'];
+$dashboardStatusVisibilityCsrf = (string) $_SESSION['status_visibility_csrf'];
+$dashboardSecurityCsrf = securityCsrfToken();
+$deferDashboardSessionClose = $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status';
+if (!$deferDashboardSessionClose) {
+    session_write_close();
+}
+
+if ($isLoggedIn) {
+    $userId = $dashboardUserId;
     $dashboardBackgroundSettings = readUserBackgroundSettings($conn, $userId);
     $dashboardBackground = resolveUserBackground($dashboardBackgroundSettings, 'dashboard_feed');
     $dashboardBackgroundColor = $dashboardBackground['color_value'];
@@ -598,6 +611,7 @@ if (isset($_SESSION['user_id'])) {
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'update_status') {
         requireSecurityCsrf();
+        session_write_close();
         $basicStatus = is_string($_POST['status'] ?? null) ? trim($_POST['status']) : '';
 
         if (!mb_check_encoding($basicStatus, 'UTF-8') || mb_strlen($basicStatus, 'UTF-8') > 40) {
@@ -635,13 +649,13 @@ if (isset($_SESSION['user_id'])) {
     <script src="assets/js/mini-chat-resize.js?v=<?= filemtime(__DIR__ . '/assets/js/mini-chat-resize.js') ?>" defer></script>
     <script src="assets/js/message-popup.js?v=<?= filemtime(__DIR__ . '/assets/js/message-popup.js') ?>" defer></script>
     <script src="assets/js/friend-badges.js?v=<?= filemtime(__DIR__ . '/assets/js/friend-badges.js') ?>" defer></script>
-    <?php if (isset($_SESSION['user_id'])): ?><script src="assets/js/posts.js?v=<?= filemtime(__DIR__ . '/assets/js/posts.js') ?>" defer></script><?php endif; ?>
+    <?php if ($isLoggedIn): ?><script src="assets/js/posts.js?v=<?= filemtime(__DIR__ . '/assets/js/posts.js') ?>" defer></script><?php endif; ?>
 </head>
-<body<?= isset($_SESSION['user_id']) ? ' class="dashboard-page" data-activity-endpoint="activity-ping.php" data-security-csrf="' . htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') . '" data-spotify-activity-endpoint="spotify-activity.php" data-steam-activity-endpoint="steam-activity.php" data-status-visibility-endpoint="status-visibility.php" data-status-visibility-csrf="' . htmlspecialchars($_SESSION['status_visibility_csrf'], ENT_QUOTES, 'UTF-8') . '" data-post-actions-endpoint="post-actions.php" data-post-updates-endpoint="post-updates.php" data-post-csrf="' . htmlspecialchars($_SESSION['posts_csrf'], ENT_QUOTES, 'UTF-8') . '" data-post-context="dashboard" data-notifications-endpoint="notifications.php" data-notifications-csrf="' . htmlspecialchars($_SESSION['notifications_csrf'], ENT_QUOTES, 'UTF-8') . '"' : ' class="public-landing-page"' ?>>
-    <?php if (isset($_SESSION['user_id'])): ?>
+<body<?= $isLoggedIn ? ' class="dashboard-page" data-activity-endpoint="activity-ping.php" data-security-csrf="' . htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') . '" data-spotify-activity-endpoint="spotify-activity.php" data-steam-activity-endpoint="steam-activity.php" data-status-visibility-endpoint="status-visibility.php" data-status-visibility-csrf="' . htmlspecialchars($dashboardStatusVisibilityCsrf, ENT_QUOTES, 'UTF-8') . '" data-post-actions-endpoint="post-actions.php" data-post-updates-endpoint="post-updates.php" data-post-csrf="' . htmlspecialchars($dashboardPostCsrf, ENT_QUOTES, 'UTF-8') . '" data-post-context="dashboard" data-notifications-endpoint="notifications.php" data-notifications-csrf="' . htmlspecialchars($dashboardNotificationsCsrf, ENT_QUOTES, 'UTF-8') . '"' : ' class="public-landing-page"' ?>>
+    <?php if ($isLoggedIn): ?>
         <?php
-        $username = htmlspecialchars($_SESSION['username'], ENT_QUOTES, 'UTF-8');
-        $initial = htmlspecialchars(strtoupper(substr($_SESSION['username'], 0, 1)), ENT_QUOTES, 'UTF-8');
+        $username = htmlspecialchars($dashboardUsername, ENT_QUOTES, 'UTF-8');
+        $initial = htmlspecialchars(strtoupper(substr($dashboardUsername, 0, 1)), ENT_QUOTES, 'UTF-8');
         $dashboardAvatar ??= '';
         ?>
         <main class="dashboard" aria-label="NexusSpace dashboard">
@@ -706,7 +720,7 @@ if (isset($_SESSION['user_id'])) {
 
                 <form class="status-form" method="post">
                     <input type="hidden" name="action" value="update_status">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>">
                     <section class="status-panel" aria-label="Status information">
                         <div class="status-item status-text-item">
                             <label class="sr-only" for="basic-status">Basic status</label>
@@ -764,7 +778,7 @@ if (isset($_SESSION['user_id'])) {
                                     </div>
                                     <form class="dashboard-friend-pin-form" method="post" action="index.php">
                                         <input type="hidden" name="action" value="toggle_dashboard_friend_pin">
-                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>">
                                         <input type="hidden" name="friend_id" value="<?= (int) $friend['id'] ?>">
                                         <?php $friendIsPinned = $friend['dashboard_pinned_at'] !== null; ?>
                                         <button type="submit" aria-label="<?= $friendIsPinned ? 'Unpin' : 'Pin' ?> <?= $friendName ?> on your dashboard" title="<?= $friendIsPinned ? 'Unpin friend' : ($dashboardPinnedFriendCount >= 3 ? 'You have reached the 3 friend pin limit' : 'Pin friend') ?>"<?= !$friendIsPinned && $dashboardPinnedFriendCount >= 3 ? ' disabled' : '' ?>><?= $friendIsPinned ? '&#9733;' : '&#9734;' ?></button>
@@ -781,14 +795,14 @@ if (isset($_SESSION['user_id'])) {
                     <a class="settings-link" href="pages/settings.php" aria-label="Settings" title="Settings"><span class="sidebar-action-icon" aria-hidden="true">&#9881;</span></a>
                     <button type="button" data-dashboard-appearance-toggle aria-controls="dashboard-appearance-panel" aria-expanded="false" aria-label="Appearance" title="Appearance"><span class="sidebar-action-icon" aria-hidden="true">&#9998;</span></button>
                     <?php if ($isPostModerator): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Post moderation" title="Post moderation"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php elseif ($removedPostCount > 0): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Removed posts" title="Removed posts"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php endif; ?>
-                    <form class="sidebar-logout-form" method="post" action="logout.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>"><button type="submit" aria-label="Log out" title="Log out"><span class="sidebar-action-icon" aria-hidden="true">&#10162;</span></button></form>
+                    <form class="sidebar-logout-form" method="post" action="logout.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>"><button type="submit" aria-label="Log out" title="Log out"><span class="sidebar-action-icon" aria-hidden="true">&#10162;</span></button></form>
                 </nav>
             </aside>
 
             <section class="dashboard-feed" aria-label="Post feed">
                 <form class="post-composer" method="post" enctype="multipart/form-data" data-post-composer>
                     <input type="hidden" name="action" value="create_post">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['posts_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardPostCsrf, ENT_QUOTES, 'UTF-8') ?>">
                     <div class="post-composer-box<?= $postContent !== '' || $postError !== '' ? ' is-expanded' : '' ?>" data-post-composer-box>
                         <div class="post-composer-header"><label class="sr-only" for="post-title">Post title</label><input id="post-title" name="title" data-character-limit="100" placeholder="Post title" value="<?= htmlspecialchars($postTitle, ENT_QUOTES, 'UTF-8') ?>" data-post-title-input><div class="post-composer-header-actions"><label class="sr-only" for="post-visibility">Audience</label><span class="post-audience-select"><select id="post-visibility" name="visibility" aria-label="Post audience" data-post-audience-select><option value="friends"<?= $postVisibility === 'friends' ? ' selected' : '' ?>>Friends Only</option><option value="public"<?= $postVisibility === 'public' ? ' selected' : '' ?>>Public</option></select><span class="post-audience-value" aria-hidden="true" data-post-audience-value><?= $postVisibility === 'public' ? 'Public' : "Friends<br>Only" ?></span></span><button class="post-composer-close" type="button" aria-label="Minimize post composer" title="Minimize" data-post-composer-close>&minus;</button></div></div>
                         <label class="sr-only" for="post-content">Write a post</label>
@@ -849,7 +863,7 @@ if (isset($_SESSION['user_id'])) {
                     </header>
                     <form class="dashboard-appearance-form" method="post" action="index.php" enctype="multipart/form-data" data-dashboard-appearance-form>
                         <input type="hidden" name="action" value="update_dashboard_background">
-                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['dashboard_appearance_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardAppearanceCsrf, ENT_QUOTES, 'UTF-8') ?>">
                         <section>
                             <h3>Dashboard background</h3>
                             <fieldset class="dashboard-background-modes">

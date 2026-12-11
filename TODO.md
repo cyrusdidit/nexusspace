@@ -18,6 +18,13 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Hide message notifications and their unread count when mutual friendship ends.
 - [x] Recheck post visibility and block state atomically when adding comments and replies.
 - [x] Recheck block state under account locks before friend-request actions.
+- [x] Review post moderation authorization: only configured admin IDs can remove, restore, or decide appeals; appeal submission is limited to the owning author, with CSRF checks on all moderation actions.
+- [x] Prevent concurrent post edits/deletes from bypassing admin soft removal by requiring the post to remain active in the write query.
+- [x] Keep comment edits/deletes from racing past post soft removal; deleted-comment purge and comment pin changes lock and verify the active owner post first.
+- [x] Serialize post media attachment changes on the active owner post, refresh media under lock, preserve the five-file cap for concurrent uploads, keep legacy media fields in sync, and delete replaced/removed files after commit.
+- [x] Review profile customization and preview access: reads, drafts, revisions, and saves are scoped to the signed-in user; mutations require the customization token or shared session CSRF token, and preview drafts use one-time session-bound tokens.
+- [x] Review Settings mutations: integration disconnects and unblock actions use a session token and constrain database changes to the signed-in account; subsequent settings reads run after releasing the session lock.
+- [x] Review Messages authorization: conversation reads and writes are scoped to the signed-in user and current mutual friends, mutation queries recheck blocks, and typing/read actions require the Messages token.
 - [x] Add CSRF protection to login and registration; change logout and integration connection starts to protected POST forms.
 - [x] Audit the remaining state-changing routes for CSRF coverage; protect dashboard status updates with the shared session token.
 - [x] Hide custom statuses marked “No one” from Messages friend previews.
@@ -29,6 +36,8 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Centralize session settings: HttpOnly, SameSite=Lax, Secure on HTTPS, cookie-only sessions, strict session mode, no URL-based session IDs, and ID regeneration after login/registration.
 - [x] Give NexusSpace a dedicated session-cookie name and scope its path to the app directory.
 - [x] Set session-backed PHP responses to `Cache-Control: no-store` so private pages and session tokens are not retained in browser or proxy caches.
+- [x] Release PHP session locks before dashboard and Settings data loading, polling endpoints, and provider requests after capturing required session values and validating CSRF tokens.
+- [x] Capture the signed-in user and page CSRF token before releasing the session lock for user-search queries.
 - [ ] Verify authenticated session expiry, logout invalidation, and production HTTPS/proxy configuration end to end.
 - [x] Enforce a 30-minute authenticated idle timeout and a 12-hour absolute session lifetime; active-user heartbeats extend only the idle timeout.
 - [x] Allow `NEXUSSPACE_FORCE_SECURE_COOKIE=1` for deployments where HTTPS terminates at a trusted reverse proxy.
@@ -37,6 +46,8 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Add rate limits for messages, friend requests, comments, post media uploads, and Spotify song requests.
 - [x] Limit profile picture and user background image uploads per account.
 - [x] Add per-account rate limits for Spotify and Steam activity refresh endpoints.
+- [x] Rate-limit authenticated activity heartbeat updates to 30 requests per account per minute while allowing normal heartbeat and active-state calls.
+- [x] Rate-limit notification feed polling and read actions separately per account, allowing the normal three-second feed refresh.
 - [x] Rate-limit profile activity polling per viewer to cap server-side Steam refresh work.
 - [x] Rate-limit profile presence polling per account while allowing the normal 15-second refresh interval.
 - [x] Rate-limit post refresh requests per account while allowing normal 1.5-second polling.
@@ -55,7 +66,10 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Block non-static CSS positioning, including values supplied through CSS variables, to keep custom styles inside the profile layout.
 - [x] Block custom SVG/MathML markup, namespaced attributes, unsafe URL schemes, and CSS escape obfuscation.
 - [ ] Audit output escaping and SQL queries throughout the app; retain prepared statements for user-controlled values.
+- [x] Escape the Messages background-repeat value at its HTML attribute output boundary, even though its current value is selected from a fixed enum.
+- [x] Review dynamic SQL construction in Notifications, post refresh, and status visibility: query fragments come from fixed branches or allowlists; user data is bound, and the refresh limit is integer-derived.
 - [x] Centralize avatar URL checks and reject external schemes, protocol-relative paths, backslashes, and control characters before rendering HTML or returning JSON used by image elements.
+- [x] Keep live user-search, mini-chat, and Messages conversation avatar requests same-origin in browser renderers; insert usernames and message text with `textContent`.
 - [x] Validate Steam profile links against HTTPS and the expected Steam Community profile paths before rendering.
 - [x] Apply Spotify HTTPS image and `open.spotify.com` destination checks to the dashboard and activity polling response.
 - [x] Confirm stored background image paths are restricted to generated local upload filenames and post media rendering rejects unexpected paths.
@@ -81,6 +95,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [ ] Show safe errors to users and log useful diagnostics without tokens, API keys, authorization codes, or passwords. Disable public PHP stack traces in production.
 - [ ] Add focused regression tests for authorization, CSRF, audiences, blocking, sanitizer bypasses, and upload validation.
 - [x] Enforce a 64-character maximum for registration passwords in server validation and both registration fields.
+- [x] Apply the same 64-byte password maximum to login validation and its password field.
 
 ## 2. Account connections
 
@@ -162,6 +177,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## Suggested next task
 
-Continue the authorization, output-escaping, and custom HTML/CSS audits, then
-review the existing report-only Content Security Policy in a browser. Verify
-session behavior and production server configuration before deployment.
+Continue the authorization, output-escaping, and custom HTML/CSS audits. Review
+the report-only Content Security Policy in a browser on the dashboard, profile,
+and Messages pages, then verify session expiry, logout, and production HTTPS/server
+configuration before deployment.

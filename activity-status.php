@@ -18,6 +18,7 @@ require_once __DIR__ . '/includes/rate_limit.php';
 
 try {
 $currentUserId = (int) $_SESSION['user_id'];
+session_write_close();
 if (!consumeSecurityRateLimit($conn, 'activity_status', (string) $currentUserId, 120, 60)) {
     header('Retry-After: 60');
     http_response_code(429);

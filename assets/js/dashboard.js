@@ -44,8 +44,9 @@ document.addEventListener('DOMContentLoaded', () => {
                         avatar.textContent = user.username.charAt(0).toUpperCase();
                         if (user.avatar_path) {
                             try {
-                                const avatarUrl = new URL(user.avatar_path, new URL('../', userSearch.action));
-                                if (['http:', 'https:'].includes(avatarUrl.protocol)) {
+                                const appBaseUrl = new URL('../', userSearch.action);
+                                const avatarUrl = new URL(user.avatar_path, appBaseUrl);
+                                if (avatarUrl.origin === appBaseUrl.origin && ['http:', 'https:'].includes(avatarUrl.protocol)) {
                                     const picture = document.createElement('img');
                                     picture.alt = '';
                                     picture.src = avatarUrl.href;

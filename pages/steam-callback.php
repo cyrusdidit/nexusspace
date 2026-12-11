@@ -9,6 +9,7 @@ require_once __DIR__ . '/../includes/steam.php';
 $state = is_string($_GET['state'] ?? null) ? $_GET['state'] : '';
 $authRequest = null;
 $sessionUserId = consumeProviderAuthState('steam', $state);
+session_write_close();
 if ($state !== '' && $sessionUserId !== null) {
     $statement = mysqli_prepare($conn, 'SELECT user_id, expires_at FROM steam_auth_requests WHERE state = ? LIMIT 1');
     mysqli_stmt_bind_param($statement, 's', $state);

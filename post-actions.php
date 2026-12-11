@@ -19,6 +19,31 @@ function postActionResponse(array $payload, int $status = 200): never
     exit;
 }
 
+final class PostActionUnavailableException extends RuntimeException
+{
+}
+
+function lockActiveOwnedPost(mysqli $conn, int $postId, int $ownerId): array
+{
+    $statement = mysqli_prepare($conn, 'SELECT id, media_path FROM posts WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL FOR UPDATE');
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ownerId);
+    mysqli_stmt_execute($statement);
+    $post = mysqli_fetch_assoc(mysqli_stmt_get_result($statement));
+    mysqli_stmt_close($statement);
+    if (!$post) throw new PostActionUnavailableException('This post is no longer available.');
+    return $post;
+}
+
+function loadPostMediaForUpdate(mysqli $conn, int $postId): array
+{
+    $statement = mysqli_prepare($conn, 'SELECT id, media_path, media_type, sort_order FROM post_media WHERE post_id = ? ORDER BY sort_order, id FOR UPDATE');
+    mysqli_stmt_bind_param($statement, 'i', $postId);
+    mysqli_stmt_execute($statement);
+    $media = mysqli_fetch_all(mysqli_stmt_get_result($statement), MYSQLI_ASSOC);
+    mysqli_stmt_close($statement);
+    return $media;
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') postActionResponse(['ok' => false, 'error' => 'Method not allowed.'], 405);
 if (empty($_POST) && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) postActionResponse(['ok' => false, 'error' => 'The upload is larger than the server accepts. Choose fewer or smaller files.'], 413);
 if (!isset($_SESSION['user_id'])) postActionResponse(['ok' => false, 'error' => 'Log in again to continue.'], 401);
@@ -34,6 +59,7 @@ $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
 $allowedActions = ['edit_post', 'delete_post', 'add_media', 'replace_media', 'reorder_media', 'remove_media', 'add_comment', 'edit_comment', 'delete_comment', 'purge_comment', 'toggle_pin', 'toggle_post_pin'];
 if (!$postId || !in_array($action, $allowedActions, true)) postActionResponse(['ok' => false, 'error' => 'Invalid post action.'], 422);
 
+try {
 $statement = mysqli_prepare($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.visibility, p.created_at, p.edited_at, p.pinned_at, (SELECT COUNT(*) FROM posts pinned WHERE pinned.user_id = p.user_id AND pinned.pinned_at IS NOT NULL AND pinned.admin_removed_at IS NULL) AS pinned_post_count FROM posts p WHERE p.id = ? AND p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) LIMIT 1");
 mysqli_stmt_bind_param($statement, 'iiiiii', $postId, $viewerId, $viewerId, $viewerId, $viewerId, $viewerId);
 mysqli_stmt_execute($statement);
@@ -104,20 +130,31 @@ try {
         if (mb_strlen($content, 'UTF-8') > 2500 || ($title === '' && $content === '' && !$post['media'])) postActionResponse(['ok' => false, 'error' => 'Add a title, write something, or keep the attached media, using no more than 2,500 characters.'], 422);
         $visibility = is_string($_POST['visibility'] ?? null) ? $_POST['visibility'] : (string) $post['visibility'];
         if (!in_array($visibility, ['friends', 'public'], true)) postActionResponse(['ok' => false, 'error' => 'Choose a valid post audience.'], 422);
-        $statement = mysqli_prepare($conn, 'UPDATE posts SET title = ?, content = ?, visibility = ?, edited_at = NOW() WHERE id = ? AND user_id = ?');
+        $statement = mysqli_prepare($conn, 'UPDATE posts SET title = ?, content = ?, visibility = ?, edited_at = NOW() WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL');
         mysqli_stmt_bind_param($statement, 'sssii', $title, $content, $visibility, $postId, $viewerId);
         mysqli_stmt_execute($statement);
+        $updated = mysqli_stmt_affected_rows($statement);
         mysqli_stmt_close($statement);
+        if ($updated === 0) {
+            $check = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL LIMIT 1');
+            mysqli_stmt_bind_param($check, 'ii', $postId, $viewerId);
+            mysqli_stmt_execute($check);
+            $stillAvailable = mysqli_fetch_assoc(mysqli_stmt_get_result($check)) !== null;
+            mysqli_stmt_close($check);
+            if (!$stillAvailable) postActionResponse(['ok' => false, 'error' => 'This post is no longer available.'], 404);
+        }
         $post['title'] = $title;
         $post['content'] = $content;
         $post['visibility'] = $visibility;
         $post['edited_at'] = date('Y-m-d H:i:s');
     } elseif ($action === 'delete_post') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can delete this post.'], 403);
-        $statement = mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ? AND user_id = ?');
+        $statement = mysqli_prepare($conn, 'DELETE FROM posts WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL');
         mysqli_stmt_bind_param($statement, 'ii', $postId, $viewerId);
         mysqli_stmt_execute($statement);
+        $deleted = mysqli_stmt_affected_rows($statement);
         mysqli_stmt_close($statement);
+        if ($deleted !== 1) postActionResponse(['ok' => false, 'error' => 'This post is no longer available.'], 404);
         deletePostMedia($post['media_path'], $viewerId);
         foreach ($post['media'] as $media) deletePostMedia($media['media_path'], $viewerId);
         postActionResponse(['ok' => true, 'deleted' => true]);
@@ -127,11 +164,16 @@ try {
         $upload = is_array($_FILES['media'] ?? null) ? $_FILES['media'] : ['error' => UPLOAD_ERR_NO_FILE];
         $uploadCount = postMediaUploadCount($upload);
         if ($uploadCount < 1) postActionResponse(['ok' => false, 'error' => 'Choose at least one media file.'], 422);
-        if (count($post['media']) + $uploadCount > POST_MEDIA_MAX_FILES) postActionResponse(['ok' => false, 'error' => 'A post can contain up to five media files.'], 422);
         $newMediaFiles = storePostMediaBatch($upload, $viewerId);
-        $nextOrder = count($post['media']);
         mysqli_begin_transaction($conn);
         $transactionActive = true;
+        $lockedPost = lockActiveOwnedPost($conn, $postId, $viewerId);
+        $currentMedia = loadPostMediaForUpdate($conn, $postId);
+        $currentMediaCount = count($currentMedia) + (!$currentMedia && !empty($lockedPost['media_path']) ? 1 : 0);
+        if ($currentMediaCount + $uploadCount > POST_MEDIA_MAX_FILES) {
+            throw new InvalidArgumentException('A post can contain up to five media files.');
+        }
+        $nextOrder = count($currentMedia);
         foreach ($newMediaFiles as $offset => $media) {
             $sortOrder = $nextOrder + $offset;
             $statement = mysqli_prepare($conn, 'INSERT INTO post_media (post_id, media_path, media_type, sort_order) VALUES (?, ?, ?, ?)');
@@ -147,31 +189,48 @@ try {
         $mediaId = filter_var($_POST['media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $mediaIndex = false;
         foreach ($post['media'] as $index => $media) if ((int) $media['id'] === $mediaId) { $mediaIndex = $index; break; }
-        if ($mediaIndex === false) postActionResponse(['ok' => false, 'error' => 'That media is no longer attached.'], 404);
+        if ($mediaIndex === false) throw new PostActionUnavailableException('That media is no longer attached.');
         $upload = is_array($_FILES['media'] ?? null) ? $_FILES['media'] : ['error' => UPLOAD_ERR_NO_FILE];
         $replacement = storePostMedia($upload, $viewerId);
         if (!$replacement) postActionResponse(['ok' => false, 'error' => 'Choose a replacement media file.'], 422);
         $newMediaFiles = [$replacement];
-        $replacedMediaPath = $post['media'][$mediaIndex]['media_path'];
+        mysqli_begin_transaction($conn);
+        $transactionActive = true;
+        lockActiveOwnedPost($conn, $postId, $viewerId);
+        $currentMedia = loadPostMediaForUpdate($conn, $postId);
+        $currentItem = null;
+        foreach ($currentMedia as $item) {
+            if ((int) $item['id'] === (int) $mediaId) { $currentItem = $item; break; }
+        }
+        if ($currentItem === null) throw new PostActionUnavailableException('That media is no longer attached.');
+        $replacedMediaPath = $currentItem['media_path'];
         $statement = mysqli_prepare($conn, 'UPDATE post_media SET media_path = ?, media_type = ? WHERE id = ? AND post_id = ?');
         mysqli_stmt_bind_param($statement, 'ssii', $replacement['path'], $replacement['type'], $mediaId, $postId);
         mysqli_stmt_execute($statement);
         mysqli_stmt_close($statement);
+        $legacy = mysqli_prepare($conn, 'UPDATE posts SET media_path = ?, media_type = ? WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL AND media_path = ?');
+        mysqli_stmt_bind_param($legacy, 'ssiis', $replacement['path'], $replacement['type'], $postId, $viewerId, $replacedMediaPath);
+        mysqli_stmt_execute($legacy);
+        mysqli_stmt_close($legacy);
+        mysqli_commit($conn);
+        $transactionActive = false;
         deletePostMedia($replacedMediaPath, $viewerId);
         $replacedMediaPath = null;
     } elseif ($action === 'reorder_media') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can reorder media.'], 403);
         $mediaId = filter_var($_POST['media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $direction = (int) ($_POST['direction'] ?? 0);
-        $mediaIndex = false;
-        foreach ($post['media'] as $index => $media) if ((int) $media['id'] === $mediaId) { $mediaIndex = $index; break; }
-        $targetIndex = $mediaIndex === false ? -1 : $mediaIndex + ($direction < 0 ? -1 : 1);
-        if ($mediaIndex === false || !isset($post['media'][$targetIndex])) postActionResponse(['ok' => false, 'error' => 'That media cannot move further.'], 422);
-        $currentOrder = (int) $post['media'][$mediaIndex]['sort_order'];
-        $targetId = (int) $post['media'][$targetIndex]['id'];
-        $targetOrder = (int) $post['media'][$targetIndex]['sort_order'];
         mysqli_begin_transaction($conn);
         $transactionActive = true;
+        lockActiveOwnedPost($conn, $postId, $viewerId);
+        $currentMedia = loadPostMediaForUpdate($conn, $postId);
+        $mediaIndex = false;
+        foreach ($currentMedia as $index => $media) if ((int) $media['id'] === $mediaId) { $mediaIndex = $index; break; }
+        $targetIndex = $mediaIndex === false ? -1 : $mediaIndex + ($direction < 0 ? -1 : 1);
+        if ($mediaIndex === false || !isset($currentMedia[$targetIndex])) throw new InvalidArgumentException('That media cannot move further.');
+        $currentOrder = (int) $currentMedia[$mediaIndex]['sort_order'];
+        $targetId = (int) $currentMedia[$targetIndex]['id'];
+        $targetOrder = (int) $currentMedia[$targetIndex]['sort_order'];
         $temporaryOrder = 255;
         $statement = mysqli_prepare($conn, 'UPDATE post_media SET sort_order = ? WHERE id = ? AND post_id = ?');
         mysqli_stmt_bind_param($statement, 'iii', $temporaryOrder, $mediaId, $postId);
@@ -186,13 +245,19 @@ try {
     } elseif ($action === 'remove_media') {
         if ($postOwnerId !== $viewerId) postActionResponse(['ok' => false, 'error' => 'Only the post creator can remove its media.'], 403);
         $mediaId = filter_var($_POST['media_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        mysqli_begin_transaction($conn);
+        $transactionActive = true;
+        lockActiveOwnedPost($conn, $postId, $viewerId);
+        $currentMedia = loadPostMediaForUpdate($conn, $postId);
         $mediaIndex = false;
-        foreach ($post['media'] as $index => $media) {
+        foreach ($currentMedia as $index => $media) {
             if ((int) $media['id'] === $mediaId) { $mediaIndex = $index; break; }
         }
-        if ($mediaIndex === false) postActionResponse(['ok' => false, 'error' => 'That media is no longer attached.'], 404);
-        if ($post['content'] === '' && count($post['media']) === 1) postActionResponse(['ok' => false, 'error' => 'Add text before removing the only content from this post.'], 422);
-        $mediaPath = $post['media'][$mediaIndex]['media_path'];
+        if ($mediaIndex === false) throw new PostActionUnavailableException('That media is no longer attached.');
+        if ($post['content'] === '' && count($currentMedia) === 1) {
+            throw new InvalidArgumentException('Add text before removing the only content from this post.');
+        }
+        $mediaPath = $currentMedia[$mediaIndex]['media_path'];
         $statement = mysqli_prepare($conn, 'DELETE FROM post_media WHERE id = ? AND post_id = ?');
         mysqli_stmt_bind_param($statement, 'ii', $mediaId, $postId);
         mysqli_stmt_execute($statement);
@@ -205,14 +270,16 @@ try {
             $post['media_path'] = null;
             $post['media_type'] = null;
         }
-        array_splice($post['media'], $mediaIndex, 1);
+        array_splice($currentMedia, $mediaIndex, 1);
         $statement = mysqli_prepare($conn, 'UPDATE post_media SET sort_order = ? WHERE id = ? AND post_id = ?');
-        foreach ($post['media'] as $sortOrder => $remainingMedia) {
+        foreach ($currentMedia as $sortOrder => $remainingMedia) {
             $remainingId = (int) $remainingMedia['id'];
             mysqli_stmt_bind_param($statement, 'iii', $sortOrder, $remainingId, $postId);
             mysqli_stmt_execute($statement);
         }
         mysqli_stmt_close($statement);
+        mysqli_commit($conn);
+        $transactionActive = false;
         deletePostMedia($mediaPath, $viewerId);
     } elseif ($action === 'add_comment') {
         if ($content === '' || mb_strlen($content, 'UTF-8') > 1000) postActionResponse(['ok' => false, 'error' => 'Use 1 to 1,000 characters.'], 422);
@@ -247,10 +314,10 @@ try {
         if (!$commentId) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment.'], 422);
         if ($action === 'edit_comment') {
             if ($content === '' || mb_strlen($content, 'UTF-8') > 1000) postActionResponse(['ok' => false, 'error' => 'Use 1 to 1,000 characters.'], 422);
-            $statement = mysqli_prepare($conn, 'UPDATE post_comments SET content = ?, edited_at = NOW() WHERE id = ? AND post_id = ? AND user_id = ? AND deleted_at IS NULL');
+            $statement = mysqli_prepare($conn, 'UPDATE post_comments SET content = ?, edited_at = NOW() WHERE id = ? AND post_id = ? AND user_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.admin_removed_at IS NULL)');
             mysqli_stmt_bind_param($statement, 'siii', $content, $commentId, $postId, $viewerId);
         } else {
-            $statement = mysqli_prepare($conn, 'UPDATE post_comments SET content = ?, deleted_at = NOW(), pinned_at = NULL WHERE id = ? AND post_id = ? AND user_id = ? AND deleted_at IS NULL');
+            $statement = mysqli_prepare($conn, 'UPDATE post_comments SET content = ?, deleted_at = NOW(), pinned_at = NULL WHERE id = ? AND post_id = ? AND user_id = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM posts p WHERE p.id = post_comments.post_id AND p.admin_removed_at IS NULL)');
             $deletedContent = '';
             mysqli_stmt_bind_param($statement, 'siii', $deletedContent, $commentId, $postId, $viewerId);
         }
@@ -269,6 +336,16 @@ try {
         if (!$commentId) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment.'], 422);
         mysqli_begin_transaction($conn);
         $transactionActive = true;
+        $postLock = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL FOR UPDATE');
+        mysqli_stmt_bind_param($postLock, 'ii', $postId, $viewerId);
+        mysqli_stmt_execute($postLock);
+        $activePost = mysqli_fetch_assoc(mysqli_stmt_get_result($postLock));
+        mysqli_stmt_close($postLock);
+        if (!$activePost) {
+            mysqli_rollback($conn);
+            $transactionActive = false;
+            postActionResponse(['ok' => false, 'error' => 'This post is no longer available.'], 404);
+        }
         $statement = mysqli_prepare($conn, 'SELECT id, parent_id FROM post_comments WHERE id = ? AND post_id = ? AND deleted_at IS NOT NULL LIMIT 1 FOR UPDATE');
         mysqli_stmt_bind_param($statement, 'ii', $commentId, $postId);
         mysqli_stmt_execute($statement);
@@ -296,10 +373,16 @@ try {
         if (!$commentId) postActionResponse(['ok' => false, 'error' => 'Choose a valid comment.'], 422);
         mysqli_begin_transaction($conn);
         $transactionActive = true;
-        $statement = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? FOR UPDATE');
-        mysqli_stmt_bind_param($statement, 'i', $postId);
+        $statement = mysqli_prepare($conn, 'SELECT id FROM posts WHERE id = ? AND user_id = ? AND admin_removed_at IS NULL FOR UPDATE');
+        mysqli_stmt_bind_param($statement, 'ii', $postId, $viewerId);
         mysqli_stmt_execute($statement);
+        $activePost = mysqli_fetch_assoc(mysqli_stmt_get_result($statement));
         mysqli_stmt_close($statement);
+        if (!$activePost) {
+            mysqli_rollback($conn);
+            $transactionActive = false;
+            postActionResponse(['ok' => false, 'error' => 'This post is no longer available.'], 404);
+        }
         $statement = mysqli_prepare($conn, 'SELECT c.pinned_at, c.user_id FROM post_comments c WHERE c.id = ? AND c.post_id = ? AND c.parent_id IS NULL AND c.deleted_at IS NULL AND (c.pinned_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = c.user_id) OR (b.blocker_id = c.user_id AND b.blocked_id = ?))) LIMIT 1 FOR UPDATE');
         mysqli_stmt_bind_param($statement, 'iiii', $commentId, $postId, $viewerId, $viewerId);
         mysqli_stmt_execute($statement);
@@ -346,10 +429,13 @@ try {
     if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) {
         logSafeException($exception, 'post update');
     }
-    $message = $exception instanceof InvalidArgumentException || $exception instanceof RuntimeException
-        ? safeUserFacingError($exception, 'The post could not be updated. Please try again.', 'post update')
-        : 'The post could not be updated. Please try again.';
-    postActionResponse(['ok' => false, 'error' => $message], $exception instanceof InvalidArgumentException ? 422 : 500);
+    $message = $exception instanceof PostActionUnavailableException
+        ? $exception->getMessage()
+        : ($exception instanceof InvalidArgumentException || $exception instanceof RuntimeException
+            ? safeUserFacingError($exception, 'The post could not be updated. Please try again.', 'post update')
+            : 'The post could not be updated. Please try again.');
+    $status = $exception instanceof PostActionUnavailableException ? 404 : ($exception instanceof InvalidArgumentException ? 422 : 500);
+    postActionResponse(['ok' => false, 'error' => $message], $status);
 }
 
 $post['media'] = loadPostMedia($conn, [$postId])[$postId] ?? [];
@@ -374,3 +460,7 @@ postActionResponse([
     'pinnedAt' => $post['pinned_at'],
     'pinnedCount' => (int) ($post['pinned_post_count'] ?? 0),
 ]);
+} catch (Throwable $exception) {
+    logSafeException($exception, 'Post action response');
+    postActionResponse(['ok' => false, 'error' => 'The post could not be updated. Please try again.'], 500);
+}

@@ -599,6 +599,15 @@ document.addEventListener('DOMContentLoaded', () => {
             time.remove();
         }
     };
+    const safeConversationAvatarUrl = (value) => {
+        if (!value) return '';
+        try {
+            const url = new URL(value, window.location.href);
+            return url.origin === window.location.origin && ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+        } catch {
+            return '';
+        }
+    };
     const createFriendAvatar = () => {
         const avatar = document.createElement('a');
         avatar.className = 'conversation-message-avatar';
@@ -607,9 +616,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const initial = document.createElement('span');
         initial.textContent = list.dataset.friendInitial;
         avatar.append(initial);
-        if (list.dataset.friendAvatar) {
+        const imageUrl = safeConversationAvatarUrl(list.dataset.friendAvatar);
+        if (imageUrl) {
             const image = document.createElement('img');
-            image.src = list.dataset.friendAvatar;
+            image.src = imageUrl;
             image.alt = '';
             avatar.append(image);
         }
@@ -623,9 +633,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const initial = document.createElement('span');
         initial.textContent = list.dataset.viewerInitial;
         avatar.append(initial);
-        if (list.dataset.viewerAvatar) {
+        const imageUrl = safeConversationAvatarUrl(list.dataset.viewerAvatar);
+        if (imageUrl) {
             const image = document.createElement('img');
-            image.src = list.dataset.viewerAvatar;
+            image.src = imageUrl;
             image.alt = '';
             avatar.append(image);
         }

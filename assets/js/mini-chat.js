@@ -53,8 +53,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 avatar.textContent = data.friend.username.charAt(0).toUpperCase();
                 if (data.friend.avatar_path) {
                     try {
-                        const src = new URL(data.friend.avatar_path, location.href);
-                        if (['http:', 'https:'].includes(src.protocol)) {
+                        const appBaseUrl = new URL('.', location.href);
+                        const src = new URL(data.friend.avatar_path, appBaseUrl);
+                        if (src.origin === appBaseUrl.origin && ['http:', 'https:'].includes(src.protocol)) {
                             const img = document.createElement('img');
                             img.alt = ''; img.src = src.href;
                             img.onerror = () => { avatar.textContent = data.friend.username.charAt(0).toUpperCase(); };

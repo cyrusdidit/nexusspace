@@ -63,6 +63,9 @@ $trackPayload = static function (array $track): array {
 
 try {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        // Search is read-only and can wait on Spotify; release the session lock
+        // before making the provider request.
+        session_write_close();
         $query = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
         if (mb_strlen($query, 'UTF-8') < 2 || mb_strlen($query, 'UTF-8') > 100) {
             http_response_code(422);
@@ -98,6 +101,7 @@ try {
         echo json_encode(['error' => 'Please refresh the page and try again.']);
         exit;
     }
+    session_write_close();
 
     $action = is_array($input) && is_string($input['action'] ?? null) ? $input['action'] : '';
     if ($action === 'remove') {

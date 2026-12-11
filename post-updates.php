@@ -27,6 +27,9 @@ if (!is_string($token) || !isset($_SESSION['posts_csrf']) || !hash_equals($_SESS
 }
 
 $viewerId = (int) $_SESSION['user_id'];
+// This endpoint only reads session state after validation; don't let periodic
+// post refreshes block other requests from the same signed-in session.
+session_write_close();
 if (!consumeSecurityRateLimit($conn, 'post_updates_user', (string) $viewerId, 120, 60)) {
     header('Retry-After: 60');
     postUpdatesResponse(['ok' => false, 'error' => 'Post refresh is temporarily limited.'], 429);

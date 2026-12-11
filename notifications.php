@@ -13,8 +13,16 @@ if (!isset($_SESSION['user_id'])) {
 
 $userId = (int) $_SESSION['user_id'];
 require_once __DIR__ . '/includes/db_connect.php';
+require_once __DIR__ . '/includes/rate_limit.php';
 
 try {
+if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'POST'], true)) {
+    http_response_code(405);
+    header('Allow: GET, POST');
+    echo json_encode(['ok' => false, 'error' => 'Method not allowed.']);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
     if (!is_string($token) || !isset($_SESSION['notifications_csrf']) || !hash_equals($_SESSION['notifications_csrf'], $token)) {
@@ -22,6 +30,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode(['ok' => false, 'error' => 'Refresh the page and try again.']);
         exit;
     }
+}
+
+$requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+session_write_close();
+$rateLimit = $requestMethod === 'POST' ? 60 : 30;
+$rateLimitScope = $requestMethod === 'POST' ? 'notifications_action' : 'notifications_feed';
+if (!consumeSecurityRateLimit($conn, $rateLimitScope, (string) $userId, $rateLimit, 60)) {
+    header('Retry-After: 60');
+    http_response_code(429);
+    echo json_encode(['ok' => false, 'error' => 'Notifications are temporarily limited.']);
+    exit;
+}
+
+if ($requestMethod === 'POST') {
     $action = $_POST['action'] ?? '';
     if ($action === 'read_all') {
         $statement = mysqli_prepare($conn, 'UPDATE notifications SET is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE recipient_id = ? AND is_read = 0');
@@ -42,7 +64,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'GET') { http_response_code(405); echo json_encode(['ok' => false, 'error' => 'Method not allowed.']); exit; }
 $messageFriendFilter = "(n.type <> 'message' OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = n.actor_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = n.actor_id AND reciprocal.friend_id = ?)))";
 $statement = mysqli_prepare($conn, "SELECT n.id, n.type, n.entity_id, n.post_id, n.is_read, n.created_at, n.actor_id, u.username FROM notifications n JOIN users u ON u.id = n.actor_id WHERE n.recipient_id = ? AND n.type NOT IN ('post_like', 'profile_view') AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = n.actor_id) OR (b.blocker_id = n.actor_id AND b.blocked_id = ?)) AND {$messageFriendFilter} AND (n.post_id IS NULL OR EXISTS (SELECT 1 FROM posts p WHERE p.id = n.post_id AND p.admin_removed_at IS NULL AND (p.user_id = ? OR p.visibility = 'public' OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)))) ORDER BY n.created_at DESC, n.id DESC LIMIT 50");
 mysqli_stmt_bind_param($statement, 'iiiiiiiiii', $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId, $userId);

@@ -18,6 +18,7 @@ require_once __DIR__ . '/includes/steam.php';
 
 try {
 $userId = (int) $_SESSION['user_id'];
+session_write_close();
 if (!consumeSecurityRateLimit($conn, 'steam_activity', (string) $userId, 30, 60)) {
     header('Retry-After: 60');
     http_response_code(429);

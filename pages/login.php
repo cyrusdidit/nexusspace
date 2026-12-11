@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$ipAllowed || !$identityAllowed) {
         http_response_code(429);
         $error = 'Too many login attempts. Wait a little while, then try again.';
-    } elseif (strlen($identity) > 255 || strlen($password) > 1024) {
+    } elseif (strlen($identity) > 255 || strlen($password) > 64) {
         $error = 'Check your username, email address, and password, then try again.';
     } elseif ($identity === '' || $password === '') {
         $error = 'Enter your username or email address and password.';
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <input id="identity" name="identity" type="text" value="<?= htmlspecialchars($identity, ENT_QUOTES, 'UTF-8') ?>" autocomplete="username" required>
 
             <label for="password">Password</label>
-            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <input id="password" name="password" type="password" maxlength="64" autocomplete="current-password" required>
 
             <button type="submit">Log in</button>
         </form>
