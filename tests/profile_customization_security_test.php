@@ -32,6 +32,9 @@ $assert(!str_contains(sanitizeProfileTemplate('</div><img src="https://attacker.
 $assert(!preg_match('/\s(?:id|data-[a-z0-9_-]+|onclick|style)\s*=/i', $safeTemplate), 'IDs, data hooks, event handlers, and inline styles must be removed.');
 $assert(!str_contains(strtolower($safeTemplate), 'javascript:'), 'JavaScript links must be removed.');
 $assert(substr_count($safeTemplate, '{{profile_header}}') === 1, 'Functional placeholders must not be duplicated.');
+$safeDefaultTemplate = sanitizeProfileTemplate(DEFAULT_PROFILE_TEMPLATE);
+$assert(str_contains($safeDefaultTemplate, '<aside class="profile-sidebar">'), 'The default profile sidebar must survive HTML sanitization.');
+$assert(strpos($safeDefaultTemplate, '{{posts}}') > strpos($safeDefaultTemplate, '</aside>'), 'The default posts module must remain outside the profile sidebar.');
 $allowlistedMarkup = sanitizeProfileTemplate('<section class="custom"><p aria-label="safe">Hello <strong>there</strong></p><x-profile-hook onclick="alert(1)">bad</x-profile-hook><img src="https://images.example.test/a.png" alt="A photo"></section>');
 $assert(!str_contains(strtolower($allowlistedMarkup), '<x-profile-hook'), 'Unapproved/custom elements must be removed.');
 $assert(str_contains($allowlistedMarkup, '<p aria-label="safe">Hello <strong>there</strong></p>'), 'Safe presentational elements and accessibility attributes must remain.');

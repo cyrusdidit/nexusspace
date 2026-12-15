@@ -124,6 +124,9 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 4. Profile customization and visual polish
 
+- [ ] Expand the dashboard's left sidebar so its layout and controls match the Messages and profile sidebars.
+- [ ] Add an optional night mode theme.
+- [ ] Add preset color palettes for profile customization.
 - [x] Review the condensed Top 8 and lowered position across desktop, short windows, narrow sidebars, and mobile; truncate long friend names on narrow rows.
 - [x] Show the empty bio prompt only to the owner; keep the visitor's empty bio box blank.
 - [x] Test saving and clearing a bio; verify the handler redirects after save and shows a blank-bio prompt only to the owner.
@@ -139,6 +142,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 5. Reliability, setup, and performance
 
+- [ ] Review the profile data schema and consider a dedicated table for profile appearance settings such as backgrounds; plan a safe migration before moving existing fields.
 - [x] Add a README with Laragon setup, database import, environment settings, integration setup, and common startup errors.
 - [ ] Reconcile the fresh schema and migration documentation, including the shared-Steam-account migration. Fresh installs must not rerun historical migrations.
 - [ ] Test fresh installation and upgrades separately, including MySQL/MariaDB compatibility.

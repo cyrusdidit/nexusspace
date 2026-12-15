@@ -363,7 +363,7 @@ function sanitizeProfileTemplate(string $templateHtml): string
     // elements are removed as whole subtrees so browser-defined/custom elements
     // cannot acquire behavior from attributes or page scripts.
     $allowedElements = [
-        'a', 'abbr', 'article', 'b', 'blockquote', 'br', 'caption', 'cite', 'code', 'dd', 'div', 'dl', 'dt',
+        'a', 'abbr', 'article', 'aside', 'b', 'blockquote', 'br', 'caption', 'cite', 'code', 'dd', 'div', 'dl', 'dt',
         'em', 'figcaption', 'figure', 'footer', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'i', 'img',
         'li', 'main', 'ol', 'p', 'pre', 'q', 'section', 'small', 'span', 'strong', 'sub', 'sup', 'table', 'tbody',
         'td', 'tfoot', 'th', 'thead', 'tr', 'u', 'ul',
