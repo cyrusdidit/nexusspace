@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!handle || !layout || !simpleForm || !widthField) return;
 
     const minimum = 220;
-    const maximum = 520;
+    const maximum = 640;
     let dragging = false;
     let startX = 0;
     let startWidth = Number(widthField.value) || 280;

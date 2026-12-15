@@ -11,21 +11,92 @@
     const bannerOpen = banner?.querySelector('[data-profile-song-picker-open]');
     const bannerIcon = banner?.querySelector('[data-profile-song-action-icon]');
     const playerHost = banner?.querySelector('[data-profile-song-browser-player]');
+    let embedController = null;
+    let spotifyIframeApiPromise = null;
+    let profilePlaybackRequested = false;
+
+    const requestProfilePlayback = () => {
+        if (!embedController) return;
+        try {
+            const playback = embedController.play();
+            if (playback && typeof playback.catch === 'function') playback.catch(() => {});
+        } catch { /* Autoplay may be blocked until the visitor interacts with the page. */ }
+    };
+
+    const getSpotifyIframeApi = () => {
+        if (spotifyIframeApiPromise) return spotifyIframeApiPromise;
+        spotifyIframeApiPromise = new Promise((resolve) => {
+            let settled = false;
+            const finish = (api) => {
+                if (settled) return;
+                settled = true;
+                resolve(api || null);
+            };
+            window.onSpotifyIframeApiReady = (api) => finish(api);
+            const script = document.createElement('script');
+            script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+            script.async = true;
+            script.addEventListener('error', () => finish(null), { once: true });
+            document.head.append(script);
+            window.setTimeout(() => finish(null), 10000);
+        });
+        return spotifyIframeApiPromise;
+    };
+
+    const initializeProfilePlayer = async (trackId) => {
+        if (!playerHost || !/^[A-Za-z0-9]{22}$/.test(trackId)) return;
+        playerHost.hidden = false;
+        const mount = document.createElement('div');
+        mount.className = 'profile-song-player-mount';
+        playerHost.replaceChildren(mount);
+        const api = await getSpotifyIframeApi();
+        if (!mount.isConnected) return;
+        if (!api) {
+            const iframe = document.createElement('iframe');
+            iframe.src = `https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}?theme=0`;
+            iframe.title = 'Profile song';
+            iframe.width = '100%';
+            iframe.height = '80';
+            iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+            playerHost.replaceChildren(iframe);
+            return;
+        }
+        api.createController(mount, { uri: `spotify:track:${trackId}`, width: '100%', height: '80' }, (controller) => {
+            embedController = controller;
+            requestProfilePlayback();
+            if (profilePlaybackRequested) requestProfilePlayback();
+        });
+    };
+
+    const retryPlaybackOnFirstInteraction = () => {
+        profilePlaybackRequested = true;
+        requestProfilePlayback();
+    };
+    document.addEventListener('pointerdown', retryPlaybackOnFirstInteraction, { once: true, passive: true });
+    document.addEventListener('keydown', retryPlaybackOnFirstInteraction, { once: true });
+
     const setProfileSongEmbed = (trackId) => {
         const id = trackId || '';
         if (banner) banner.dataset.trackId = id;
         if (!playerHost) return;
         playerHost.hidden = !id;
-        playerHost.replaceChildren();
-        if (!/^[A-Za-z0-9]{22}$/.test(id)) return;
-        const iframe = document.createElement('iframe');
-        iframe.src = `https://open.spotify.com/embed/track/${encodeURIComponent(id)}?theme=0`;
-        iframe.title = 'Profile song';
-        iframe.width = '100%';
-        iframe.height = '80';
-        iframe.allow = 'clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-        playerHost.append(iframe);
+        if (!/^[A-Za-z0-9]{22}$/.test(id)) {
+            try { embedController?.pause(); } catch { /* Ignore player teardown errors. */ }
+            embedController = null;
+            playerHost.replaceChildren();
+            return;
+        }
+        if (embedController) {
+            try {
+                embedController.loadUri(`spotify:track:${id}`);
+                requestProfilePlayback();
+                return;
+            } catch { embedController = null; }
+        }
+        initializeProfilePlayer(id);
     };
+
+    if (banner?.dataset.trackId) initializeProfilePlayer(banner.dataset.trackId);
 
     const updateBanner = (track) => {
         if (!banner) return;

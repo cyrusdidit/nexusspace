@@ -638,6 +638,7 @@ if ($isLoggedIn) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>NexusSpace</title>
+    <script src="assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . '/assets/css/style.css') ?>">
     <script src="assets/js/activity.js?v=<?= filemtime(__DIR__ . '/assets/js/activity.js') ?>" defer></script>
     <script src="assets/js/steam-status.js?v=<?= filemtime(__DIR__ . '/assets/js/steam-status.js') ?>" defer></script>

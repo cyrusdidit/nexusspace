@@ -44,7 +44,7 @@ profile-scoped keyframes once the CSS parser supports safe `@keyframes` rules.
 | `profile.sheet` | `.profile-sheet` | Full profile canvas |
 | `layout.root` | `.profile-layout` | Sidebar/content grid and overall gap |
 | `layout.sidebar` | `.profile-sidebar` | Width, surface, divider, and overflow behavior |
-| `layout.sidebar-handle` | New resize handle | Desktop-only drag and arrow control; planned range 220px to min(520px, 45vw) |
+| `layout.sidebar-handle` | New resize handle | Desktop-only drag and arrow control; range 220px to 640px |
 | `layout.content` | `.profile-posts` | Main content column and scroll region |
 | `profile.copyright` | `.profile-page-copyright` | Footer copyright presentation |
 
@@ -77,7 +77,8 @@ that profile. The mobile breakpoint ignores the saved width and stacks content.
 | Profile song shell | `profile-song.container`, `profile-song.label`, `profile-song.title`, `profile-song.artist` |
 | Profile song controls | `profile-song.volume-control`, `profile-song.volume-slider`, `profile-song.edit-control`, `profile-song.close-control` |
 | Profile song picker | `profile-song.picker`, `profile-song.picker-header`, `profile-song.picker-heading`, `profile-song.picker-actions`, `profile-song.picker-close-control`, `profile-song.search-form`, `profile-song.search-label`, `profile-song.search-field`, `profile-song.search-control`, `profile-song.search-status`, `profile-song.search-results`, `profile-song.result-item`, `profile-song.result-image`, `profile-song.result-copy`, `profile-song.result-title`, `profile-song.result-artist`, `profile-song.result-select-control`, `profile-song.remove-control` |
-| Posts section | `posts.container`, `posts.heading`, `posts.empty-state`, `posts.list`, `posts.load-more-control` |
+| Posts section | `layout.content`, `posts.heading`, `posts.empty-state`, `posts.list`, `posts.load-more-control` |
+| Profile post composer | `post.composer`, `post.composer-toggle`, `post.composer-title`, `post.composer-audience`, `post.composer-body`, `post.composer-media-control`, `post.composer-submit` |
 
 ## Post Targets
 
@@ -127,21 +128,16 @@ customized:
 - Native media playback behavior and accessible labels.
 - Minimum usable size and hit area for required controls.
 
-## Existing System Gaps
+## Current Implementation Notes
 
-- The compact preview still omits some live activity, comment, media, and owner
-  states that are available on the real profile page.
-- Draft autosave and published revision snapshots exist, but the interface does
-  not yet expose undo, redo, revision history, or recovery controls.
-- Raw HTML structural changes update after saving; CSS and simple-mode changes
-  preview directly on the profile.
-
-## Next Implementation Boundary
-
-The next step is preview completeness and cross-viewport QA:
-
-- include live status, activity, profile-song, media, comment, and owner-control
-  examples in the compact revision preview
-- verify every simple-editor target has a visible preview state
-- verify desktop, narrow desktop, and mobile layouts
-- test recovery from malformed HTML and CSS using revision restore
+- The live profile appearance editor exposes target selection, simple styling,
+  custom CSS, undo/redo, draft autosave, published revision history, preview,
+  and restore controls. Structural template changes take effect after saving.
+- The profile composer is owner-only and is styled through the profile-scoped
+  targets listed above; the form's behavior, labels, limits, and security fields
+  remain application-owned.
+- The simple editor currently has general typography, paint, surface, border,
+  spacing, and effect controls. Named color palettes and a profile-wide night
+  mode are not implemented yet.
+- Keep this map synchronized with `profileCustomizationTargetGroups()` and
+  `data-profile-style` markers in `pages/profile.php` whenever targets change.

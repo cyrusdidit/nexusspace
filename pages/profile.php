@@ -145,6 +145,10 @@ $profileCoverBackgroundPositionY = $profileCoverBackground['image_position_y'];
 $profileCoverBackgroundZoom = $profileCoverBackground['image_zoom'];
 $profileAppearanceError = '';
 $profileCoverError = '';
+$profilePostError = '';
+$profilePostTitle = '';
+$profilePostContent = '';
+$profilePostVisibility = 'friends';
 $profileAppearancePanelOpen = false;
 $profileCoverPanelOpen = false;
 $backgroundRegionLabels = [
@@ -155,6 +159,69 @@ $backgroundRegionLabels = [
 ];
 $wallpaperCopySources = array_diff_key($backgroundRegionLabels, ['profile_posts' => true]);
 $coverCopySources = array_diff_key($backgroundRegionLabels, ['profile_cover' => true]);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_profile_post') {
+    $profilePostTitle = is_string($_POST['title'] ?? null) ? trim($_POST['title']) : '';
+    $profilePostContent = is_string($_POST['content'] ?? null) ? trim($_POST['content']) : '';
+    $profilePostVisibility = is_string($_POST['visibility'] ?? null) ? $_POST['visibility'] : 'friends';
+    $token = $_POST['csrf_token'] ?? '';
+    $upload = is_array($_FILES['post_media'] ?? null) ? $_FILES['post_media'] : ['error' => UPLOAD_ERR_NO_FILE];
+    $uploadCount = postMediaUploadCount($upload);
+
+    if (!$user || !$isOwnProfile) {
+        http_response_code(403);
+        $profilePostError = 'You can only publish a post on your own profile.';
+    } elseif (!is_string($token) || !hash_equals((string) $_SESSION['posts_csrf'], $token)) {
+        http_response_code(403);
+        $profilePostError = 'Your session changed. Refresh the page and try again.';
+    } elseif (!in_array($profilePostVisibility, ['friends', 'public'], true)) {
+        http_response_code(422);
+        $profilePostError = 'Choose Friends Only or Public.';
+    } elseif (mb_strlen($profilePostTitle, 'UTF-8') > 100) {
+        http_response_code(422);
+        $profilePostError = 'Keep the post title under 100 characters.';
+    } elseif ($uploadCount > POST_MEDIA_MAX_FILES) {
+        http_response_code(422);
+        $profilePostError = 'Attach up to five media files per post.';
+    } elseif (mb_strlen($profilePostContent, 'UTF-8') > 2500 || ($profilePostTitle === '' && $profilePostContent === '' && $uploadCount === 0)) {
+        http_response_code(422);
+        $profilePostError = 'Add a title, write something, or attach media, using no more than 2,500 characters.';
+    } elseif ($uploadCount > 0 && !consumeSecurityRateLimit($conn, 'post_upload_user', (string) $currentUserId, 20, 3600)) {
+        http_response_code(429);
+        $profilePostError = 'You have uploaded a lot of media recently. Wait a while, then try again.';
+    } else {
+        $storedMedia = [];
+        $transactionActive = false;
+        try {
+            $storedMedia = storePostMediaBatch($upload, $currentUserId);
+            mysqli_begin_transaction($conn);
+            $transactionActive = true;
+            $statement = mysqli_prepare($conn, 'INSERT INTO posts (user_id, title, content, visibility) VALUES (?, ?, ?, ?)');
+            mysqli_stmt_bind_param($statement, 'isss', $currentUserId, $profilePostTitle, $profilePostContent, $profilePostVisibility);
+            mysqli_stmt_execute($statement);
+            $newPostId = (int) mysqli_insert_id($conn);
+            mysqli_stmt_close($statement);
+            foreach ($storedMedia as $sortOrder => $media) {
+                $statement = mysqli_prepare($conn, 'INSERT INTO post_media (post_id, media_path, media_type, sort_order) VALUES (?, ?, ?, ?)');
+                mysqli_stmt_bind_param($statement, 'issi', $newPostId, $media['path'], $media['type'], $sortOrder);
+                mysqli_stmt_execute($statement);
+                mysqli_stmt_close($statement);
+            }
+            mysqli_commit($conn);
+            $transactionActive = false;
+            header('Location: profile.php?id=' . $currentUserId . '#post-' . $newPostId);
+            exit;
+        } catch (Throwable $exception) {
+            if ($transactionActive) {
+                try { mysqli_rollback($conn); } catch (Throwable $rollbackException) { logSafeException($rollbackException, 'Profile post rollback'); }
+            }
+            foreach ($storedMedia as $media) deletePostMedia($media['path'], $currentUserId);
+            if (!$exception instanceof InvalidArgumentException && !$exception instanceof RuntimeException) logSafeException($exception, 'Profile post publish');
+            http_response_code($exception instanceof mysqli_sql_exception ? 500 : 422);
+            $profilePostError = safeUserFacingError($exception, 'The post could not be published. Please try again.', 'profile post publish');
+        }
+    }
+}
 
 function clearSavedProfileWallpaperCss(mysqli $conn, int $userId): ?string
 {
@@ -829,6 +896,7 @@ if ($isOwnProfile) {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= htmlspecialchars($profileDisplayName, ENT_QUOTES, 'UTF-8') ?> · NexusSpace</title>
+    <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
     <?php if ($profileSimpleCss !== ''): ?><style data-profile-simple-css><?= str_replace('</style', '<\/style', $profileSimpleCss) ?></style><?php endif; ?>
     <?php if ($profileCustomCss !== ''): ?><style data-profile-custom-css><?= str_replace('</style', '<\/style', $profileCustomCss) ?></style><?php endif; ?>
@@ -1048,7 +1116,37 @@ if ($isOwnProfile) {
                     <ul class="spotify-profile-song-results" data-profile-style="profile-song.search-results" data-profile-song-results hidden></ul>
                 </section>
             <?php endif; ?>
-            <h2 id="profile-posts-heading" data-profile-style="posts.heading"><?= $isOwnProfile ? 'My posts' : 'Posts' ?></h2>
+            <div class="profile-post-heading">
+                <h2 id="profile-posts-heading" data-profile-style="posts.heading"><?= $isOwnProfile ? 'My posts' : 'Posts' ?></h2>
+                <?php if ($isOwnProfile): ?>
+                    <details class="profile-post-composer-disclosure" data-profile-style="post.composer"<?= $profilePostError !== '' ? ' open' : '' ?>>
+                        <summary data-profile-style="post.composer-toggle" aria-label="Create a post" title="Create a post"><span aria-hidden="true">+</span></summary>
+                        <form class="post-composer profile-post-composer" method="post" action="profile.php?id=<?= $currentUserId ?>" enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="create_profile_post">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['posts_csrf'], ENT_QUOTES, 'UTF-8') ?>">
+                    <div class="post-composer-box is-expanded">
+                        <div class="post-composer-header">
+                            <label class="sr-only" for="profile-post-title">Post title</label>
+                            <input id="profile-post-title" type="text" name="title" maxlength="100" placeholder="Post title" value="<?= htmlspecialchars($profilePostTitle, ENT_QUOTES, 'UTF-8') ?>" data-profile-style="post.composer-title">
+                            <label class="sr-only" for="profile-post-visibility">Post audience</label>
+                            <select id="profile-post-visibility" name="visibility" aria-label="Post audience" data-profile-style="post.composer-audience">
+                                <option value="friends"<?= $profilePostVisibility === 'friends' ? ' selected' : '' ?>>Friends Only</option>
+                                <option value="public"<?= $profilePostVisibility === 'public' ? ' selected' : '' ?>>Public</option>
+                            </select>
+                        </div>
+                        <label class="sr-only" for="profile-post-content">Write a post</label>
+                        <textarea id="profile-post-content" name="content" rows="4" maxlength="2500" placeholder="What's on your mind?" data-profile-style="post.composer-body"><?= htmlspecialchars($profilePostContent, ENT_QUOTES, 'UTF-8') ?></textarea>
+                        <div class="post-composer-footer">
+                            <label class="post-media-picker" for="profile-post-media" title="Attach photos or videos" aria-label="Attach photos or videos" data-profile-style="post.composer-media-control">+</label>
+                            <input id="profile-post-media" class="sr-only" type="file" name="post_media[]" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple>
+                            <button class="post-submit-button" type="submit" data-profile-style="post.composer-submit">Post</button>
+                        </div>
+                    </div>
+                    <?php if ($profilePostError !== ''): ?><p class="post-error" role="alert"><?= htmlspecialchars($profilePostError, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
+                        </form>
+                    </details>
+                <?php endif; ?>
+            </div>
             <p class="post-empty" data-profile-style="posts.empty-state" data-post-empty<?= $profilePosts ? ' hidden' : '' ?>>No posts to show yet.</p>
             <?php if ($isOwnProfile): ?><p class="post-action-lock-hint" data-post-action-lock-status role="status" hidden></p><?php endif; ?>
             <div class="post-list" data-profile-style="posts.list" data-post-list>
@@ -1093,7 +1191,7 @@ if ($isOwnProfile) {
         ]);
         ?>
         <div class="profile-custom-content"><?= $renderedProfileTemplate ?></div>
-        <?php if ($isOwnProfile): ?><button class="profile-sidebar-resize" type="button" role="separator" aria-label="Resize profile sidebar" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="520" aria-valuenow="<?= (int) $profileCustomization['sidebar_width'] ?>" title="Drag or use left and right arrow keys" data-profile-style="layout.sidebar-handle" data-profile-sidebar-resize><span aria-hidden="true">&#8596;</span></button><?php endif; ?>
+        <?php if ($isOwnProfile): ?><button class="profile-sidebar-resize" type="button" role="separator" aria-label="Resize profile sidebar" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="640" aria-valuenow="<?= (int) $profileCustomization['sidebar_width'] ?>" title="Drag or use left and right arrow keys" data-profile-style="layout.sidebar-handle" data-profile-sidebar-resize><span aria-hidden="true">&#8596;</span></button><?php endif; ?>
         <small class="profile-page-copyright" data-profile-style="profile.copyright">&copy;2026 NexusSpace</small>
         <?php endif; ?>
 

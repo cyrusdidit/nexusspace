@@ -152,6 +152,7 @@ $revisionHistory = readProfileCustomizationRevisions($conn, $currentUserId);
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Customize Profile &middot; NexusSpace</title>
+    <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
     <script src="../assets/js/activity.js?v=<?= filemtime(__DIR__ . '/../assets/js/activity.js') ?>" defer></script>
     <script src="../assets/js/profile-customization-editor.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-customization-editor.js') ?>" defer></script>
@@ -243,7 +244,7 @@ $revisionHistory = readProfileCustomizationRevisions($conn, $currentUserId);
                         </fieldset>
                         <fieldset>
                             <legend>Layout</legend>
-                            <label>Sidebar width <span><input type="range" min="220" max="520" value="<?= (int) $sidebarWidth ?>" data-sidebar-width><output data-sidebar-width-output><?= (int) $sidebarWidth ?>px</output></span></label>
+                            <label>Sidebar width <span><input type="range" min="220" max="640" value="<?= (int) $sidebarWidth ?>" data-sidebar-width><output data-sidebar-width-output><?= (int) $sidebarWidth ?>px</output></span></label>
                         </fieldset>
                     </div>
                     <div class="profile-advanced-editor" id="profile-advanced-editor" role="tabpanel" data-advanced-editor hidden>

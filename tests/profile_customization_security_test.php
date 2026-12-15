@@ -73,12 +73,14 @@ $assert(sanitizeAndScopeProfileCss('@supports (display: grid) { .x { display: gr
 
 $settings = normalizeProfileSimpleSettings([
     'post.title' => ['font_size' => 999, 'text_color' => '#ABCDEF', 'animation' => 'wiggle'],
+    'post.composer-body' => ['font_size' => 14],
     'unknown.target' => ['font_size' => 20],
 ]);
 $assert(($settings['post.title']['font_size'] ?? null) === 72, 'Simple numeric settings must be clamped.');
+$assert(($settings['post.composer-body']['font_size'] ?? null) === 14, 'The profile post composer body must be an editable simple-style target.');
 $assert(($settings['post.title']['text_color'] ?? null) === '#abcdef', 'Simple colors must be normalized.');
 $assert(!isset($settings['unknown.target']), 'Unknown style targets must be discarded.');
-$assert(str_contains(renderProfileSimpleCss($settings, 999), '--profile-sidebar-width: 520px'), 'Sidebar width must be clamped in rendered CSS.');
+$assert(str_contains(renderProfileSimpleCss($settings, 999), '--profile-sidebar-width: 640px'), 'Sidebar width must be clamped in rendered CSS.');
 $unsafeColors = normalizeProfileSimpleSettings(['post.title' => [
     'text_color' => 'red; background-image: url(https://attacker.example/x)',
     'background_color' => '#12345678',
