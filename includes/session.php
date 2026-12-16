@@ -7,10 +7,18 @@ require_once __DIR__ . '/env.php';
 // Session-backed pages can contain private data or CSRF tokens; keep them out of browser and proxy caches.
 header('Cache-Control: no-store');
 
-if (session_status() === PHP_SESSION_NONE) {
-    // Set NEXUSSPACE_FORCE_SECURE_COOKIE=1 when TLS terminates at a trusted proxy.
+function nexusspaceSessionCookieIsSecure(): bool
+{
+    // Hosted deployments require HTTPS. Fail closed even when TLS terminates
+    // upstream and the web server sees an internal HTTP connection.
+    if (!nexusspaceIsDevelopment()) return true;
+
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
         || filter_var(getenv('NEXUSSPACE_FORCE_SECURE_COOKIE') ?: '0', FILTER_VALIDATE_BOOLEAN);
+    return $https;
+}
+
+if (session_status() === PHP_SESSION_NONE) {
     $scriptPath = parse_url((string) ($_SERVER['SCRIPT_NAME'] ?? '/'), PHP_URL_PATH) ?: '/';
     $scriptDirectory = rtrim(str_replace('\\', '/', dirname($scriptPath)), '/');
     if (strtolower(basename($scriptDirectory)) === 'pages') {
@@ -25,7 +33,7 @@ if (session_status() === PHP_SESSION_NONE) {
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => $cookiePath,
-        'secure' => $https,
+        'secure' => nexusspaceSessionCookieIsSecure(),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);

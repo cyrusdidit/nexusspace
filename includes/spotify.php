@@ -21,8 +21,8 @@ function spotifyIsConfigured(): bool
 {
     $config = spotifyConfig();
     return $config['client_id'] !== ''
-        && filter_var($config['redirect_uri'], FILTER_VALIDATE_URL) !== false
-        && filter_var($config['app_url'], FILTER_VALIDATE_URL) !== false
+        && nexusspaceIsValidPublicUrl($config['redirect_uri'])
+        && nexusspaceIsValidPublicUrl($config['app_url'])
         && strlen($config['app_key']) >= 32;
 }
 
@@ -82,6 +82,8 @@ function spotifyHttpRequest(string $method, string $url, array $headers = [], ?a
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 12,
         CURLOPT_HTTPHEADER => $headers,
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ];
     if ($form !== null) {
         $options[CURLOPT_POSTFIELDS] = http_build_query($form, '', '&', PHP_QUERY_RFC3986);

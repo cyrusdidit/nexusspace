@@ -5,17 +5,17 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 1. Security — before public hosting
 
-- [ ] Audit authorization on every action and JSON endpoint: users must only edit their own profiles, posts, messages, backgrounds, and connections.
-- [ ] Test public/friends/private audiences and blocking across feeds, comments, search, messages, notifications, previews, and activity endpoints.
-- [ ] Verify authenticated session expiry, logout invalidation, and production HTTPS/proxy configuration end to end.
-- [ ] Audit custom HTML/CSS sanitization for stored XSS, unsafe URLs, SVG/MathML, attributes, CSS escapes, and styles escaping the profile. Decide whether to replace the custom sanitizer with a maintained library; the original plan names HTML Purifier.
-- [ ] Audit output escaping and SQL queries throughout the app; retain prepared statements for user-controlled values.
+- [x] Audit authorization on action and JSON endpoints. Profile, customization, background, status, song, and connection writes derive the owner from the authenticated session; post and comment mutations check post/comment ownership; message edits/deletes bind sender and recipient and require a current mutual friendship; notification reads bind the recipient; admin moderation and appeals check role/ownership. Regression coverage rejects cross-account profile edits, message-recipient edits, and post-owner bypasses while confirming the actual message sender can edit (`tests/message_status_visibility_http_test.php`, `tests/post_media_authorization_http_test.php`).
+- [x] Finish end-to-end privacy coverage across feeds, comments, search, messages, notifications, previews, and activity. HTTP tests cover public/friends/hidden status audiences; public/friends-only posts; comments and comment notifications; search, profile, activity, media, message polling, and notification behavior under blocks in both directions. The Messages page is covered for hidden and friends-only custom statuses, non-friend access, and blocks in either direction (`tests/message_status_visibility_http_test.php`, `tests/post_media_authorization_http_test.php`).
+- [x] Verify idle and absolute authenticated-session expiry, logout invalidation on cookie replay, and production Secure-cookie behavior behind a simulated TLS proxy (`tests/session_lifecycle_http_test.php`). Verify the hosted HTTP-to-HTTPS redirect and actual proxy configuration when production hosting is available.
+- [x] Audit custom HTML/CSS sanitization for stored XSS, unsafe URLs, SVG/MathML, attributes, CSS escapes, and profile scoping. Blocked `image-set()` URL loading; kept the strict DOM allowlist instead of adding HTML Purifier because this editor accepts only limited presentational markup and still needs app-specific CSS scoping.
+- [x] Audit output escaping and SQL queries throughout the app; retain prepared statements for user-controlled values.
 - [ ] Review browser CSP reports on the dashboard, profile, and Messages pages. Source review already found inline style attributes and generated profile style blocks; account for those and any other required resources before enforcing the policy. Account for Spotify embeds, media, custom profiles, and inline scripts/styles.
 - [ ] Confirm equivalent protections on the production web server.
-- [ ] Configure and verify the production database account and secret outside the source tree.
-- [ ] Use HTTPS and production callback URLs when hosted. Preserve certificate verification for outbound requests.
-- [ ] Show safe errors to users and log useful diagnostics without tokens, API keys, authorization codes, or passwords. Disable public PHP stack traces in production.
-- [ ] Add focused regression tests for authorization, CSRF, audiences, blocking, sanitizer bypasses, and upload validation.
+- [ ] Configure and verify the hosted production database account and secret outside the source tree. Local Laragon now uses a rotated external secret and least-privilege app account; hosted setup still needs production credentials and verification.
+- [x] Require HTTPS app and OAuth callback URLs in production, document hosted callback setup, and explicitly preserve outbound TLS certificate and hostname verification. Configure the production web server's HTTP-to-HTTPS redirect when deploying.
+- [x] Show safe errors to users and log useful diagnostics without tokens, API keys, authorization codes, or passwords. Disable public PHP stack traces in production.
+- [x] Add focused regression tests for authorization, CSRF, audiences, blocking, sanitizer bypasses, and upload validation (`tests/` HTTP suites plus the sanitizer and upload unit tests).
 
 ## 2. Account connections
 
@@ -25,7 +25,6 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 3. Finish the planned social features
 
-- [ ] Consider a privacy-respecting profile visitor history as a replacement for profile-view notifications.
 - [ ] Verify notification creation, read/unread state, destinations, deduplication, and deleted or inaccessible content.
 
 ## 4. Profile customization and visual polish
@@ -65,7 +64,6 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## Suggested next task
 
-Continue the authorization, output-escaping, and custom HTML/CSS audits. Review
-the report-only Content Security Policy in a browser on the dashboard, profile,
-and Messages pages, then verify session expiry, logout, and production HTTPS/server
-configuration before deployment.
+Review the report-only Content Security Policy in a browser on the dashboard, profile,
+and Messages pages, then verify the hosted HTTP-to-HTTPS redirect and production
+server configuration before deployment.

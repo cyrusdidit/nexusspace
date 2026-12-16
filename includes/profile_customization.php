@@ -510,7 +510,7 @@ function extractSafeProfileKeyframes(string $css, array &$nameMap): ?array
                 if (!preg_match('/^(?:from|to|(?:100|\d{1,2})(?:\.\d+)?%)$/i', $selector)) return null;
             }
             $declarations = trim(preg_replace('/\s*!important\b/i', '', $step[2]) ?? '');
-            if ($declarations === '' || preg_match('~(?:@|url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|</?style|behavior\s*:|-moz-binding\s*:)~i', $declarations)) return null;
+            if ($declarations === '' || preg_match('~(?:@|url\s*\(|(?:-webkit-)?image-set\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|</?style|behavior\s*:|-moz-binding\s*:)~i', $declarations)) return null;
             $safeSteps[] = implode(', ', $selectors) . " {\n        " . $declarations . "\n    }";
         }
 
@@ -530,7 +530,7 @@ function sanitizeAndScopeProfileCss(string $customCss, string $scope = '.profile
     $css = preg_replace('~/\*.*?\*/~s', '', $customCss) ?? '';
     if (trim($css) === '') return '';
 
-    $blockedSyntax = '~(?:\\\\|url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|</?style|behavior\s*:|-moz-binding\s*:)~i';
+    $blockedSyntax = '~(?:\\\\|url\s*\(|(?:-webkit-)?image-set\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|</?style|behavior\s*:|-moz-binding\s*:)~i';
     $nonStaticPosition = '~(?:^|[;{])\s*position\s*:\s*(?!static(?:\s*!important)?\s*(?:;|}|$))[^;}]*~i';
     if (preg_match($blockedSyntax, $css) || preg_match($nonStaticPosition, $css) || substr_count($css, '{') !== substr_count($css, '}')) return '';
 
@@ -684,7 +684,7 @@ function validateProfileCss(string $customCss): array
 
     if (substr_count($css, '{') !== substr_count($css, '}')) $warnings[] = 'CSS braces are unbalanced.';
     if (preg_match('/@(?!keyframes\b)/i', $css)) $warnings[] = 'Only @keyframes animation rules are supported.';
-    if (preg_match('~url\s*\(~i', $css)) $warnings[] = 'External images, fonts, and other url() resources are blocked.';
+    if (preg_match('~(?:url\s*\(|(?:-webkit-)?image-set\s*\()~i', $css)) $warnings[] = 'External images, fonts, and other URL-based CSS resources are blocked.';
     if (preg_match('~(?:^|[;{])\s*position\s*:\s*(?!static(?:\s*!important)?\s*(?:;|}|$))[^;}]*~i', $css)) {
         $warnings[] = 'Only static positioning is allowed so custom styles stay within the profile layout.';
     }

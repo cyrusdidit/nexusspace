@@ -12,7 +12,7 @@ function steamApiKey(): string
 
 function steamIsConfigured(): bool
 {
-    return steamApiKey() !== '' && filter_var(steamAppUrl(), FILTER_VALIDATE_URL) !== false;
+    return steamApiKey() !== '' && nexusspaceIsValidPublicUrl(steamAppUrl());
 }
 
 function steamAppUrl(): string
@@ -50,6 +50,8 @@ function steamRequest(string $endpoint, array $parameters): array
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 12,
         CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
     $body = curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
@@ -116,6 +118,8 @@ function steamVerifyOpenId(array $query, string $state): string
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 12,
         CURLOPT_HTTPHEADER => ['Content-Type: application/x-www-form-urlencoded'],
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
     ]);
     $body = curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);

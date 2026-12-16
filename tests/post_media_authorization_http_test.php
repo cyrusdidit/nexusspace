@@ -14,17 +14,19 @@ $ids = [0, 0];
 $postId = 0;
 $filename = '';
 $mediaFile = '';
+$createdMediaDirectory = false;
 $checks = 0;
 $failure = null;
 $conn = null;
 
-function requestPostMediaTest(string $cookie, string $path, array $headers = []): array
+function requestPostMediaTest(string $cookie, string $path, array $headers = [], ?array $data = null): array
 {
     global $base;
     $curl = curl_init($base . $path);
     curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEJAR => $cookie,
         CURLOPT_COOKIEFILE => $cookie, CURLOPT_TIMEOUT => 15, CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_HTTPHEADER => $headers]);
+    if ($data !== null) curl_setopt_array($curl, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $data]);
     $response = curl_exec($curl);
     if ($response === false) {
         $error = curl_error($curl);
@@ -47,36 +49,36 @@ function checkPostMediaTest(bool $condition, string $message): void
     echo "PASS {$message}\n";
 }
 
-function registerPostMediaTestAccount(mysqli $conn, string $cookie, string $username, string $email, string $password): int
+function createPostMediaTestAccount(mysqli $conn, string $username, string $email, string $password): int
 {
-    [$status, , $html] = requestPostMediaTest($cookie, '/pages/register.php');
-    if ($status !== 200 || !preg_match('/name="csrf_token" value="([a-f0-9]{64})"/', $html, $token)) {
-        throw new RuntimeException('Registration form or CSRF token unavailable.');
-    }
-    // POST separately because the shared request helper accepts headers, not form data.
-    $curl = curl_init(rtrim(getenv('NEXUSSPACE_TEST_URL') ?: 'http://nexusspace.test', '/') . '/pages/register.php');
-    curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIEJAR => $cookie,
-        CURLOPT_COOKIEFILE => $cookie, CURLOPT_TIMEOUT => 15, CURLOPT_PROXY => '', CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_POST => true, CURLOPT_POSTFIELDS => http_build_query(['csrf_token' => $token[1], 'username' => $username,
-            'email' => $email, 'password' => $password, 'confirm_password' => $password])]);
-    $response = curl_exec($curl);
-    if ($response === false) throw new RuntimeException('Registration request failed: ' . curl_error($curl));
-    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-    curl_close($curl);
-    if ($status !== 302) throw new RuntimeException('Disposable account registration failed.');
-    $statement = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? AND email = ? LIMIT 1');
-    mysqli_stmt_bind_param($statement, 'ss', $username, $email);
+    $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+    $statement = mysqli_prepare($conn, 'INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)');
+    mysqli_stmt_bind_param($statement, 'sss', $username, $email, $passwordHash);
     mysqli_stmt_execute($statement);
-    $user = mysqli_fetch_assoc(mysqli_stmt_get_result($statement));
+    $userId = (int) mysqli_insert_id($conn);
     mysqli_stmt_close($statement);
-    return (int) ($user['id'] ?? 0);
+    return $userId;
+}
+
+function loginPostMediaTestAccount(string $cookie, string $username, string $password): void
+{
+    [$status, , $loginPage] = requestPostMediaTest($cookie, '/pages/login.php');
+    if ($status !== 200 || preg_match('/name="csrf_token" value="([a-f0-9]{64})"/', $loginPage, $token) !== 1) {
+        throw new RuntimeException('Login form or CSRF token unavailable.');
+    }
+    [$status] = requestPostMediaTest($cookie, '/pages/login.php', [], [
+        'csrf_token' => $token[1], 'identity' => $username, 'password' => $password,
+    ]);
+    if ($status !== 302) throw new RuntimeException('Disposable test account could not log in.');
 }
 
 try {
     require __DIR__ . '/../includes/db_connect.php';
-    $ids[0] = registerPostMediaTestAccount($conn, $cookies[0], $names[0], $emails[0], $password);
-    $ids[1] = registerPostMediaTestAccount($conn, $cookies[1], $names[1], $emails[1], $password);
-    checkPostMediaTest($ids[0] > 0 && $ids[1] > 0, 'Disposable owner and friend accounts register.');
+    $ids[0] = createPostMediaTestAccount($conn, $names[0], $emails[0], $password);
+    $ids[1] = createPostMediaTestAccount($conn, $names[1], $emails[1], $password);
+    loginPostMediaTestAccount($cookies[0], $names[0], $password);
+    loginPostMediaTestAccount($cookies[1], $names[1], $password);
+    checkPostMediaTest($ids[0] > 0 && $ids[1] > 0, 'Disposable owner and friend accounts are created.');
 
     $statement = mysqli_prepare($conn, 'INSERT INTO friends (user_id, friend_id) VALUES (?, ?), (?, ?)');
     mysqli_stmt_bind_param($statement, 'iiii', $ids[0], $ids[1], $ids[1], $ids[0]);
@@ -89,6 +91,67 @@ try {
     $postId = (int) mysqli_insert_id($conn);
     mysqli_stmt_close($statement);
 
+    [$status] = requestPostMediaTest($cookies[2], '/post-actions.php', [], [
+        'action' => 'edit_post', 'post_id' => (string) $postId, 'csrf_token' => 'missing',
+        'title' => 'unauthorized edit', 'content' => 'must not be saved', 'visibility' => 'public',
+    ]);
+    checkPostMediaTest($status === 401, 'Unauthenticated post mutations are rejected.');
+
+    [$status, , $friendProfile] = requestPostMediaTest($cookies[1], '/pages/profile.php');
+    checkPostMediaTest($status === 200 && preg_match('/data-post-csrf="([a-f0-9]{64})"/', $friendProfile, $friendToken) === 1,
+        'Friend receives a post-action CSRF token for their own session.');
+    [$status, , $ownerProfile] = requestPostMediaTest($cookies[0], '/pages/profile.php?id=' . $ids[0]);
+    checkPostMediaTest($status === 200 && preg_match('/data-post-csrf="([a-f0-9]{64})"/', $ownerProfile, $ownerToken) === 1,
+        'Post owner can load their profile and post token.');
+    [$status] = requestPostMediaTest($cookies[1], '/post-actions.php', [], [
+        'action' => 'edit_post', 'post_id' => (string) $postId, 'csrf_token' => 'forged',
+        'title' => 'csrf edit', 'content' => 'must not be saved', 'visibility' => 'public',
+    ]);
+    checkPostMediaTest($status === 403, 'A forged post-action CSRF token is rejected.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-actions.php', [], [
+        'action' => 'edit_post', 'post_id' => (string) $postId, 'csrf_token' => $friendToken[1],
+        'context' => 'profile', 'title' => 'unauthorized edit', 'content' => 'must not be saved', 'visibility' => 'public',
+    ]);
+    $result = json_decode($body, true);
+    checkPostMediaTest($status === 403 && !($result['ok'] ?? true), 'A friend cannot edit the post owner’s post.');
+    $statement = mysqli_prepare($conn, 'SELECT title, content, visibility FROM posts WHERE id = ? AND user_id = ? LIMIT 1');
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    $unchangedPost = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: [];
+    mysqli_stmt_close($statement);
+    checkPostMediaTest(($unchangedPost['title'] ?? null) === 'media access test'
+        && ($unchangedPost['content'] ?? null) === 'temporary media access test'
+        && ($unchangedPost['visibility'] ?? null) === 'friends', 'Rejected non-owner edit leaves post data unchanged.');
+
+    $commentText = 'temporary visible comment';
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-actions.php', [], [
+        'action' => 'add_comment', 'post_id' => (string) $postId, 'csrf_token' => $friendToken[1], 'content' => $commentText,
+    ]);
+    $commentResult = json_decode($body, true);
+    checkPostMediaTest($status === 200 && ($commentResult['ok'] ?? false), 'Mutual friend can comment on a friends-only post.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && in_array($postId, $friendFeed['availableIds'] ?? [], true), 'Mutual friend feed includes the friends-only post.');
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/post-updates.php', [], [
+        'csrf_token' => $ownerToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $ownerFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && str_contains($ownerFeed['posts'][0]['cardHtml'] ?? '', $commentText), 'Post owner can see the comment in the profile feed.');
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php');
+    $ownerNotifications = json_decode($body, true);
+    checkPostMediaTest($status === 200 && count(array_filter($ownerNotifications['notifications'] ?? [],
+        static fn(array $notification): bool => ($notification['type'] ?? '') === 'post_comment' && (int) ($notification['actor_id'] ?? 0) === $ids[1])) > 0,
+        'Post owner receives a notification for the visible friend comment.');
+
+    $mediaDirectory = __DIR__ . '/../uploads/posts';
+    if (!is_dir($mediaDirectory)) {
+        if (!mkdir($mediaDirectory, 0755, true)) throw new RuntimeException('Could not create the temporary post media directory.');
+        $createdMediaDirectory = true;
+    }
     $filename = 'post-' . $ids[0] . '-' . bin2hex(random_bytes(12)) . '.jpg';
     $relative = 'uploads/posts/' . $filename;
     $mediaFile = realpath(__DIR__ . '/../uploads/posts') . DIRECTORY_SEPARATOR . $filename;
@@ -102,7 +165,9 @@ try {
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
 
-    $url = '/' . $relative;
+    // The PHP built-in test server does not process Apache .htaccess rewrites;
+    // exercise their protected handler directly via post-media.php.
+    $url = '/post-media.php?file=' . rawurlencode($filename);
     [$status, , $body] = requestPostMediaTest($cookies[0], $url);
     checkPostMediaTest($status === 200 && $body === $payload, 'Post owner can load friends-only media through the existing URL.');
     [$status, , $body] = requestPostMediaTest($cookies[1], $url);
@@ -120,6 +185,37 @@ try {
     [$status] = requestPostMediaTest($cookies[1], $url);
     checkPostMediaTest($status === 404, 'A one-sided friendship row cannot grant friends-only media access.');
 
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($postId, $friendFeed['availableIds'] ?? [], true), 'One-sided friendship cannot reveal a friends-only post in profile feed updates.');
+
+    $statement = mysqli_prepare($conn, "UPDATE posts SET visibility = 'public' WHERE id = ? AND user_id = ?");
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && in_array($postId, $friendFeed['availableIds'] ?? [], true), 'Public post appears in profile feed updates without a mutual friendship.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], $url);
+    checkPostMediaTest($status === 200 && $body === $payload, 'Public post media is available without a mutual friendship.');
+
+    $statement = mysqli_prepare($conn, "UPDATE posts SET visibility = 'friends' WHERE id = ? AND user_id = ?");
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($postId, $friendFeed['availableIds'] ?? [], true), 'Changing a public post back to friends-only removes it from a nonfriend feed.');
+
     $statement = mysqli_prepare($conn, 'INSERT INTO friends (user_id, friend_id) VALUES (?, ?)');
     mysqli_stmt_bind_param($statement, 'ii', $ids[1], $ids[0]);
     mysqli_stmt_execute($statement);
@@ -130,7 +226,53 @@ try {
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
     [$status] = requestPostMediaTest($cookies[1], $url);
-    checkPostMediaTest($status === 404, 'Blocking either participant prevents friends-only media access.');
+    checkPostMediaTest($status === 404, 'A viewer blocking the owner prevents friends-only media access.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($postId, $friendFeed['availableIds'] ?? [], true), 'A viewer blocking the owner hides the owner’s posts from live feed updates.');
+    $statement = mysqli_prepare($conn, 'DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $ids[1], $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    $statement = mysqli_prepare($conn, 'INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)');
+    mysqli_stmt_bind_param($statement, 'ii', $ids[0], $ids[1]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status] = requestPostMediaTest($cookies[1], $url);
+    checkPostMediaTest($status === 404, 'The owner blocking a viewer prevents friends-only media access too.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-updates.php', [], [
+        'csrf_token' => $friendToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $friendFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($postId, $friendFeed['availableIds'] ?? [], true), 'The owner blocking a viewer hides posts from live feed updates too.');
+    [$status, , $body] = requestPostMediaTest($cookies[1], '/post-actions.php', [], [
+        'action' => 'add_comment', 'post_id' => (string) $postId, 'csrf_token' => $friendToken[1], 'content' => 'blocked comment attempt',
+    ]);
+    checkPostMediaTest($status === 404, 'A blocked friend cannot add a comment to the owner’s post.');
+
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/post-updates.php', [], [
+        'csrf_token' => $ownerToken[1], 'context' => 'profile', 'profile_user_id' => (string) $ids[0],
+        'mode' => 'refresh', 'post_ids' => json_encode([$postId]),
+    ]);
+    $ownerFeed = json_decode($body, true);
+    checkPostMediaTest($status === 200 && in_array($postId, $ownerFeed['availableIds'] ?? [], true)
+        && !str_contains($ownerFeed['posts'][0]['cardHtml'] ?? '', $commentText), 'Blocking a commenter hides their comments while preserving the owner’s own post.');
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php');
+    $ownerNotifications = json_decode($body, true);
+    checkPostMediaTest($status === 200 && count(array_filter($ownerNotifications['notifications'] ?? [],
+        static fn(array $notification): bool => ($notification['type'] ?? '') === 'post_comment' && (int) ($notification['actor_id'] ?? 0) === $ids[1])) === 0,
+        'Blocking the commenter also removes their notification.');
+
+    $statement = mysqli_prepare($conn, "UPDATE posts SET visibility = 'public' WHERE id = ? AND user_id = ?");
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, , $body] = requestPostMediaTest($cookies[2], $url);
+    checkPostMediaTest($status === 200 && $body === $payload, 'An unauthenticated visitor can load public post media.');
 } catch (Throwable $exception) {
     $failure = $exception->getMessage();
 } finally {
@@ -161,6 +303,7 @@ try {
         unlink($mediaFile);
     }
     foreach ($cookies as $cookie) if (is_file($cookie)) unlink($cookie);
+    if ($createdMediaDirectory && is_dir($mediaDirectory) && count(scandir($mediaDirectory) ?: []) === 2) rmdir($mediaDirectory);
 }
 
 if ($failure !== null) {

@@ -68,6 +68,10 @@ $assert(sanitizeAndScopeProfileCss('[class~="profile-icon-button"] { display: no
 $mixedProtectedSelectors = sanitizeAndScopeProfileCss('.safe, [class*="profile-sidebar-actions"] { color: red; }');
 $assert(str_contains($mixedProtectedSelectors, '.profile-custom-content .safe') && !str_contains($mixedProtectedSelectors, 'profile-sidebar-actions'), 'Protected control selectors must be removed from mixed groups.');
 $assert(sanitizeAndScopeProfileCss('.x { background/**/-image: u/**/rl(https://attacker.example/a); }') === '', 'Comments cannot obfuscate blocked CSS URL syntax.');
+$assert(sanitizeAndScopeProfileCss('.x { background-image: image-set("https://attacker.example/a.png" 1x); }') === '', 'image-set string URLs must be blocked as external CSS resources.');
+$assert(sanitizeAndScopeProfileCss('.x { background-image: -webkit-image-set("https://attacker.example/a.png" 1x); }') === '', 'WebKit image-set string URLs must be blocked as external CSS resources.');
+$assert(sanitizeAndScopeProfileCss('@keyframes track { to { background-image: image-set("https://attacker.example/a.png" 1x); } }') === '', 'Keyframes must not load external image-set resources.');
+$assert(sanitizeAndScopeProfileCss('.x { color: red; } </style><script>alert(1)</script>') === '', 'Style-element termination markup must fail closed.');
 $assert(sanitizeAndScopeProfileCss('.x { color: r\\65 d; }') === '', 'CSS escapes must be rejected before browser parsing.');
 $assert(sanitizeAndScopeProfileCss('@supports (display: grid) { .x { display: grid; } }') === '', 'Unsupported nested at-rules must fail closed.');
 
