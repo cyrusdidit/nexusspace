@@ -74,6 +74,7 @@ function loginPostMediaTestAccount(string $cookie, string $username, string $pas
 
 try {
     require __DIR__ . '/../includes/db_connect.php';
+    require_once __DIR__ . '/../includes/notifications.php';
     $ids[0] = createPostMediaTestAccount($conn, $names[0], $emails[0], $password);
     $ids[1] = createPostMediaTestAccount($conn, $names[1], $emails[1], $password);
     loginPostMediaTestAccount($cookies[0], $names[0], $password);
@@ -146,6 +147,84 @@ try {
     checkPostMediaTest($status === 200 && count(array_filter($ownerNotifications['notifications'] ?? [],
         static fn(array $notification): bool => ($notification['type'] ?? '') === 'post_comment' && (int) ($notification['actor_id'] ?? 0) === $ids[1])) > 0,
         'Post owner receives a notification for the visible friend comment.');
+    $commentNotification = array_values(array_filter($ownerNotifications['notifications'] ?? [],
+        static fn(array $notification): bool => ($notification['type'] ?? '') === 'post_comment' && (int) ($notification['actor_id'] ?? 0) === $ids[1]))[0] ?? null;
+    checkPostMediaTest(is_array($commentNotification) && ($commentNotification['url'] ?? '') === 'index.php#post-' . $postId
+        && empty($commentNotification['is_read']), 'Comment notification starts unread and links to its post.');
+    $commentId = (int) ($commentNotification['entity_id'] ?? 0);
+    $notificationId = (int) ($commentNotification['id'] ?? 0);
+    $statement = mysqli_prepare($conn, 'SELECT content FROM post_comments WHERE id = ? AND post_id = ? AND user_id = ? LIMIT 1');
+    mysqli_stmt_bind_param($statement, 'iii', $commentId, $postId, $ids[1]);
+    mysqli_stmt_execute($statement);
+    $commentRow = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: [];
+    mysqli_stmt_close($statement);
+    checkPostMediaTest($commentId > 0 && ($commentRow['content'] ?? '') === $commentText,
+        'Comment notification points to the exact comment that created it.');
+
+    createNotification($conn, $ids[0], $ids[1], 'post_comment', $commentId, $postId, 'post_comment:' . $commentId);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM notifications WHERE recipient_id = ? AND dedupe_key = ?');
+    $commentDedupeKey = 'post_comment:' . $commentId;
+    mysqli_stmt_bind_param($statement, 'is', $ids[0], $commentDedupeKey);
+    mysqli_stmt_execute($statement);
+    $deduplicatedCount = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkPostMediaTest($deduplicatedCount === 1, 'Repeating a notification event does not create a duplicate.');
+
+    [$status, , $ownerDashboard] = requestPostMediaTest($cookies[0], '/');
+    if ($status !== 200 || preg_match('/data-notifications-csrf="([a-f0-9]{64})"/', $ownerDashboard, $notificationToken) !== 1) {
+        throw new RuntimeException('Dashboard notification controls or CSRF token unavailable.');
+    }
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php', [], [
+        'csrf_token' => $notificationToken[1], 'action' => 'read', 'notification_id' => (string) $notificationId,
+    ]);
+    $readResult = json_decode($body, true);
+    checkPostMediaTest($status === 200 && ($readResult['ok'] ?? false), 'Recipient can mark one notification as read.');
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php');
+    $ownerNotifications = json_decode($body, true);
+    $readNotification = array_values(array_filter($ownerNotifications['notifications'] ?? [],
+        static fn(array $notification): bool => (int) ($notification['id'] ?? 0) === $notificationId))[0] ?? null;
+    checkPostMediaTest($status === 200 && is_array($readNotification) && !empty($readNotification['is_read'])
+        && ($ownerNotifications['unreadTotal'] ?? -1) === 0, 'Read state and unread total stay in sync.');
+
+    createNotification($conn, $ids[0], $ids[1], 'friend_accept', $ids[1], null, 'test-read-all:' . $suffix);
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php', [], [
+        'csrf_token' => $notificationToken[1], 'action' => 'read_all',
+    ]);
+    $readAllResult = json_decode($body, true);
+    $statement = mysqli_prepare($conn, 'SELECT is_read, read_at FROM notifications WHERE recipient_id = ? AND dedupe_key = ? LIMIT 1');
+    $readAllKey = 'test-read-all:' . $suffix;
+    mysqli_stmt_bind_param($statement, 'is', $ids[0], $readAllKey);
+    mysqli_stmt_execute($statement);
+    $readAllRow = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: [];
+    mysqli_stmt_close($statement);
+    checkPostMediaTest($status === 200 && ($readAllResult['ok'] ?? false) && !empty($readAllRow['is_read'])
+        && !empty($readAllRow['read_at']), 'Mark all read records both read state and timestamp.');
+
+    $statement = mysqli_prepare($conn, 'UPDATE post_comments SET deleted_at = NOW() WHERE id = ? AND post_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $commentId, $postId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php');
+    $ownerNotifications = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($notificationId, array_column($ownerNotifications['notifications'] ?? [], 'id'), true),
+        'Notifications for deleted comments are omitted.');
+    $statement = mysqli_prepare($conn, 'UPDATE post_comments SET deleted_at = NULL WHERE id = ? AND post_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $commentId, $postId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+
+    $statement = mysqli_prepare($conn, 'UPDATE posts SET admin_removed_at = NOW() WHERE id = ? AND user_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, , $body] = requestPostMediaTest($cookies[0], '/notifications.php');
+    $ownerNotifications = json_decode($body, true);
+    checkPostMediaTest($status === 200 && !in_array($notificationId, array_column($ownerNotifications['notifications'] ?? [], 'id'), true),
+        'Notifications targeting an admin-removed post are omitted.');
+    $statement = mysqli_prepare($conn, 'UPDATE posts SET admin_removed_at = NULL WHERE id = ? AND user_id = ?');
+    mysqli_stmt_bind_param($statement, 'ii', $postId, $ids[0]);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
 
     $mediaDirectory = __DIR__ . '/../uploads/posts';
     if (!is_dir($mediaDirectory)) {

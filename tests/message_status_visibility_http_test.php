@@ -25,7 +25,7 @@ $checks = 0;
 $failure = null;
 $conn = null;
 
-function requestMessageVisibilityTest(string $cookieJar, string $path, ?array $data = null): array
+function requestMessageVisibilityTest(string $cookieJar, string $path, ?array $data = null, bool $includeHeaders = false): array
 {
     global $base;
 
@@ -54,7 +54,9 @@ function requestMessageVisibilityTest(string $cookieJar, string $path, ?array $d
     $headerSize = (int) curl_getinfo($curl, CURLINFO_HEADER_SIZE);
     curl_close($curl);
 
-    return [$status, substr($response, $headerSize)];
+    return $includeHeaders
+        ? [$status, substr($response, $headerSize), substr($response, 0, $headerSize)]
+        : [$status, substr($response, $headerSize)];
 }
 
 function checkMessageVisibilityTest(bool $condition, string $message): void
@@ -115,16 +117,16 @@ try {
     checkMessageVisibilityTest($status === 403 && $targetBio !== $forgedBio, 'A user cannot edit another account’s profile bio, even with their own valid form token.');
 
     $notificationKey = 'message_auth_test:' . $suffix;
-    $statement = mysqli_prepare($conn, "INSERT INTO notifications (recipient_id, actor_id, type, entity_id, dedupe_key) VALUES (?, ?, 'message', 1, ?)");
-    mysqli_stmt_bind_param($statement, 'iis', $viewerId, $targetId, $notificationKey);
-    mysqli_stmt_execute($statement);
-    $messageNotificationId = (int) mysqli_insert_id($conn);
-    mysqli_stmt_close($statement);
     $statement = mysqli_prepare($conn, 'INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)');
     $messageContent = 'temporary visibility test message';
     mysqli_stmt_bind_param($statement, 'iis', $targetId, $viewerId, $messageContent);
     mysqli_stmt_execute($statement);
     $testMessageId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($statement);
+    $statement = mysqli_prepare($conn, "INSERT INTO notifications (recipient_id, actor_id, type, entity_id, dedupe_key) VALUES (?, ?, 'message', ?, ?)");
+    mysqli_stmt_bind_param($statement, 'iiis', $viewerId, $targetId, $testMessageId, $notificationKey);
+    mysqli_stmt_execute($statement);
+    $messageNotificationId = (int) mysqli_insert_id($conn);
     mysqli_stmt_close($statement);
 
     [$status, $viewerMessagesHtml] = requestMessageVisibilityTest($viewerCookie, '/pages/messages.php?user=' . $targetId);
@@ -162,13 +164,90 @@ try {
     mysqli_stmt_bind_param($statement, 'i', $targetId);
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
+
     $statement = mysqli_prepare($conn, "INSERT INTO steam_connections (user_id, steam_id, persona_name, profile_url, current_game_id, current_game_name, current_game_started_at, activity_updated_at) VALUES (?, '76561198000000000', 'Test player', 'https://steamcommunity.com/profiles/76561198000000000', '440', 'Test privacy game', NOW(), DATE_ADD(NOW(), INTERVAL 1 MINUTE))");
     mysqli_stmt_bind_param($statement, 'i', $targetId);
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
+
+    $sharedSteamId = '76561198000000000';
+    $statement = mysqli_prepare($conn, "INSERT INTO steam_connections (user_id, steam_id, persona_name, profile_url, avatar_url) VALUES (?, ?, 'Shared test player', 'https://steamcommunity.com/profiles/76561198000000000', NULL)");
+    mysqli_stmt_bind_param($statement, 'is', $viewerId, $sharedSteamId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM steam_connections WHERE steam_id = ? AND user_id IN (?, ?)');
+    mysqli_stmt_bind_param($statement, 'sii', $sharedSteamId, $viewerId, $targetId);
+    mysqli_stmt_execute($statement);
+    $sharedSteamAccounts = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkMessageVisibilityTest($sharedSteamAccounts === 2, 'The same Steam account can be connected to two NexusSpace accounts.');
+
+    [$status, $viewerSettingsHtml] = requestMessageVisibilityTest($viewerCookie, '/pages/settings.php');
+    [$targetSettingsStatus, $targetSettingsHtml] = requestMessageVisibilityTest($targetCookie, '/pages/settings.php');
+    if ($status !== 200 || $targetSettingsStatus !== 200
+        || !preg_match('/data-settings-token="([a-f0-9]{64})"/', $viewerSettingsHtml, $viewerSettingsToken)
+        || !preg_match('/data-settings-token="([a-f0-9]{64})"/', $targetSettingsHtml, $targetSettingsToken)) {
+        throw new RuntimeException('Account settings pages or CSRF tokens unavailable.');
+    }
+    [$status] = requestMessageVisibilityTest($viewerCookie, '/pages/settings.php', [
+        'action' => 'disconnect_steam', 'token' => $viewerSettingsToken[1], 'user_id' => (string) $targetId,
+    ]);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM steam_connections WHERE user_id = ?');
+    mysqli_stmt_bind_param($statement, 'i', $targetId);
+    mysqli_stmt_execute($statement);
+    $targetSteamConnectionCount = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkMessageVisibilityTest($status === 302 && $targetSteamConnectionCount === 1, 'Disconnecting a shared Steam account removes only the signed-in user’s connection.');
+    [$status] = requestMessageVisibilityTest($viewerCookie, '/pages/settings.php', [
+        'action' => 'disconnect_spotify', 'token' => $viewerSettingsToken[1], 'user_id' => (string) $targetId,
+    ]);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM spotify_connections WHERE user_id = ?');
+    mysqli_stmt_bind_param($statement, 'i', $targetId);
+    mysqli_stmt_execute($statement);
+    $targetSpotifyConnectionCount = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkMessageVisibilityTest($status === 302 && $targetSpotifyConnectionCount === 1, 'Spotify disconnect ignores another account’s submitted user ID.');
+
+    [$status, $targetDashboard] = requestMessageVisibilityTest($targetCookie, '/');
+    if ($status !== 200 || !preg_match('/data-security-csrf="([a-f0-9]{64})"/', $targetDashboard, $providerCsrf)) {
+        throw new RuntimeException('Dashboard provider connection controls or CSRF token unavailable.');
+    }
+    foreach ([['spotify', '/pages/spotify-connect.php', 'spotify_oauth_requests'], ['steam', '/pages/steam-connect.php', 'steam_auth_requests']] as [$provider, $path, $table]) {
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            [$status, , $headers] = requestMessageVisibilityTest($targetCookie, $path, ['csrf_token' => $providerCsrf[1]], true);
+        }
+        preg_match('/^Location:\s*(\S+)/mi', $headers, $locationMatch);
+        $redirectParts = parse_url($locationMatch[1] ?? '');
+        $redirectTarget = strtolower((string) ($redirectParts['host'] ?? '')) . (string) ($redirectParts['path'] ?? '');
+        $providerRedirect = $provider === 'spotify'
+            ? $redirectTarget === 'accounts.spotify.com/authorize'
+            : $redirectTarget === 'steamcommunity.com/openid/login';
+        $statement = mysqli_prepare($conn, "SELECT COUNT(*) AS total FROM {$table} WHERE user_id = ? AND expires_at > UTC_TIMESTAMP()");
+        mysqli_stmt_bind_param($statement, 'i', $targetId);
+        mysqli_stmt_execute($statement);
+        $pendingProviderConnections = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+        mysqli_stmt_close($statement);
+        checkMessageVisibilityTest($status === 302 && $providerRedirect && $pendingProviderConnections >= 2, "{$provider} connect/reconnect preserves multiple live, session-bound OAuth requests (destination {$redirectTarget}).");
+    }
     [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/notifications.php');
     $notificationData = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && in_array($messageNotificationId, array_column($notificationData['notifications'] ?? [], 'id'), true), 'Mutual friends can see message notifications.');
+    $messageNotification = array_values(array_filter($notificationData['notifications'] ?? [],
+        static fn(array $notification): bool => (int) ($notification['id'] ?? 0) === $messageNotificationId))[0] ?? null;
+    checkMessageVisibilityTest($status === 200 && is_array($messageNotification)
+        && ($messageNotification['url'] ?? '') === 'pages/messages.php?user=' . $targetId,
+        'Mutual friends can see message notifications with a destination to that conversation.');
+    $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NOW(6) WHERE id = ? AND sender_id = ? AND receiver_id = ?');
+    mysqli_stmt_bind_param($statement, 'iii', $testMessageId, $targetId, $viewerId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/notifications.php');
+    $notificationData = json_decode($body, true);
+    checkMessageVisibilityTest($status === 200 && !in_array($messageNotificationId, array_column($notificationData['notifications'] ?? [], 'id'), true),
+        'Notifications for deleted messages are omitted.');
+    $statement = mysqli_prepare($conn, 'UPDATE messages SET deleted_at = NULL WHERE id = ? AND sender_id = ? AND receiver_id = ?');
+    mysqli_stmt_bind_param($statement, 'iii', $testMessageId, $targetId, $viewerId);
+    mysqli_stmt_execute($statement);
+    mysqli_stmt_close($statement);
 
     [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/message-updates.php');
     $messageUpdates = json_decode($body, true);
@@ -192,47 +271,49 @@ try {
     mysqli_stmt_close($statement);
 
     $privateStatus = 'private-status-' . $suffix;
-    $statement = mysqli_prepare($conn, "UPDATE users SET status_text = ?, custom_status_audience = 'none', spotify_status_audience = 'none', steam_status_audience = 'none' WHERE id = ?");
+    $statement = mysqli_prepare($conn, 'UPDATE users SET status_text = ? WHERE id = ?');
     mysqli_stmt_bind_param($statement, 'si', $privateStatus, $targetId);
     mysqli_stmt_execute($statement);
     mysqli_stmt_close($statement);
+    $statusFields = ['custom' => 'custom_status_audience', 'spotify' => 'spotify_status_audience', 'steam' => 'steam_status_audience'];
+    $activityFields = ['custom' => 'status', 'spotify' => 'music', 'steam' => 'game'];
+    $expectedActivity = ['custom' => $privateStatus, 'spotify' => 'Test privacy track', 'steam' => 'Test privacy game'];
+    [$status, $targetDashboard] = requestMessageVisibilityTest($targetCookie, '/');
+    if ($status !== 200 || !preg_match('/data-status-visibility-csrf="([a-f0-9]{64})"/', $targetDashboard, $visibilityToken)) {
+        throw new RuntimeException('Dashboard status visibility controls or CSRF token unavailable.');
+    }
+    $setStatusAudience = static function (string $type, string $audience) use ($targetCookie, $visibilityToken): void {
+        [$status, $body] = requestMessageVisibilityTest($targetCookie, '/status-visibility.php', [
+            'csrf_token' => $visibilityToken[1], 'type' => $type, 'audience' => $audience,
+        ]);
+        $result = json_decode($body, true);
+        checkMessageVisibilityTest($status === 200 && ($result['ok'] ?? false) && ($result['audience'] ?? '') === $audience,
+            "Owner can independently set {$type} visibility to {$audience}.");
+    };
+    $readActivityValue = static function (array $activity, string $type): mixed {
+        $field = ['custom' => 'status', 'spotify' => 'music', 'steam' => 'game'][$type];
+        return $type === 'custom' ? ($activity[$field] ?? '') : ($activity[$field]['name'] ?? null);
+    };
 
-    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/profile-social-activity.php?user=' . $targetId);
-    $activity = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && ($activity['status'] ?? null) === '', 'Friend activity endpoint hides a custom status set to No one.');
-    checkMessageVisibilityTest(($activity['music'] ?? null) === null && ($activity['game'] ?? null) === null, 'Friend activity endpoint hides Spotify and Steam activity set to No one.');
+    foreach ($statusFields as $type => $column) {
+        foreach (['none', 'friends'] as $audience) {
+            $setStatusAudience($type, $audience);
+            foreach ([['owner', $targetCookie, true], ['friend', $viewerCookie, $audience !== 'none'], ['stranger', $strangerCookie, false]] as [$viewerType, $cookie, $shouldSee]) {
+                [$status, $body] = requestMessageVisibilityTest($cookie, '/profile-social-activity.php?user=' . $targetId);
+                $activity = json_decode($body, true);
+                checkMessageVisibilityTest($status === 200 && $readActivityValue(is_array($activity) ? $activity : [], $type) === ($shouldSee ? $expectedActivity[$type] : ($type === 'custom' ? '' : null)),
+                    ucfirst($viewerType) . " sees {$type} activity according to the {$audience} audience.");
+            }
+        }
+    }
+    $setStatusAudience('custom', 'none');
     [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/pages/messages.php?user=' . $targetId);
-    checkMessageVisibilityTest($status === 200 && !str_contains($body, $privateStatus), 'Messages page loads for a mutual friend and hides a custom status set to No one.');
-    [$status, $body] = requestMessageVisibilityTest($strangerCookie, '/profile-social-activity.php?user=' . $targetId);
-    $activity = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && ($activity['status'] ?? null) === '', 'Stranger activity endpoint hides a custom status set to No one.');
-    checkMessageVisibilityTest(($activity['music'] ?? null) === null && ($activity['game'] ?? null) === null, 'Stranger activity endpoint hides Spotify and Steam activity set to No one.');
-    [$status, $body] = requestMessageVisibilityTest($strangerCookie, '/pages/messages.php?user=' . $targetId);
+    checkMessageVisibilityTest($status === 200 && !str_contains($body, $privateStatus), 'Messages page hides a custom status set to No one.');
+    $setStatusAudience('custom', 'friends');
+    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/pages/messages.php?user=' . $targetId);
+    checkMessageVisibilityTest($status === 200 && str_contains($body, $privateStatus), 'Messages page shows a custom status shared with friends.');
+    [$status] = requestMessageVisibilityTest($strangerCookie, '/pages/messages.php?user=' . $targetId);
     checkMessageVisibilityTest($status === 403, 'A non-friend cannot open the target conversation in Messages.');
-
-    $statement = mysqli_prepare($conn, "UPDATE users SET custom_status_audience = 'friends', spotify_status_audience = 'friends', steam_status_audience = 'friends' WHERE id = ?");
-    mysqli_stmt_bind_param($statement, 'i', $targetId);
-    mysqli_stmt_execute($statement);
-    mysqli_stmt_close($statement);
-    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/profile-social-activity.php?user=' . $targetId);
-    $activity = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && ($activity['status'] ?? null) === $privateStatus, 'Friend activity endpoint shows a custom status shared with friends.');
-    checkMessageVisibilityTest(($activity['music']['name'] ?? null) === 'Test privacy track' && ($activity['game']['name'] ?? null) === 'Test privacy game', 'Friend activity endpoint shows Spotify and Steam activity shared with friends.');
-    [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/pages/messages.php?user=' . $targetId);
-    checkMessageVisibilityTest($status === 200 && str_contains($body, $privateStatus), 'Messages conversation profile shows a custom status shared with friends.');
-    [$status, $body] = requestMessageVisibilityTest($strangerCookie, '/profile-social-activity.php?user=' . $targetId);
-    $activity = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && ($activity['status'] ?? null) === '', 'Stranger activity endpoint hides a friends-only custom status.');
-    checkMessageVisibilityTest(($activity['music'] ?? null) === null && ($activity['game'] ?? null) === null, 'Stranger activity endpoint hides friends-only Spotify and Steam activity.');
-
-    $statement = mysqli_prepare($conn, "UPDATE users SET custom_status_audience = 'public', spotify_status_audience = 'public', steam_status_audience = 'public' WHERE id = ?");
-    mysqli_stmt_bind_param($statement, 'i', $targetId);
-    mysqli_stmt_execute($statement);
-    mysqli_stmt_close($statement);
-    [$status, $body] = requestMessageVisibilityTest($strangerCookie, '/profile-social-activity.php?user=' . $targetId);
-    $activity = json_decode($body, true);
-    checkMessageVisibilityTest($status === 200 && ($activity['status'] ?? null) === $privateStatus, 'Stranger activity endpoint shows a public custom status.');
-    checkMessageVisibilityTest(($activity['music']['name'] ?? null) === 'Test privacy track' && ($activity['game']['name'] ?? null) === 'Test privacy game', 'Stranger activity endpoint shows public Spotify and Steam activity.');
 
     foreach ([[$targetId, $viewerId], [$viewerId, $targetId]] as [$blockerId, $blockedId]) {
         $statement = mysqli_prepare($conn, 'INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)');
@@ -242,8 +323,14 @@ try {
 
         [$status] = requestMessageVisibilityTest($viewerCookie, '/activity-status.php?user=' . $targetId);
         checkMessageVisibilityTest($status === 404, 'Activity status is hidden when either participant blocks the other.');
-        [$status, $body] = requestMessageVisibilityTest($viewerCookie, '/profile-social-activity.php?user=' . $targetId);
-        checkMessageVisibilityTest($status === 404, 'Profile social activity is hidden when either participant blocks the other.');
+        foreach ($statusFields as $type => $column) {
+            $statement = mysqli_prepare($conn, "UPDATE users SET {$column} = 'public' WHERE id = ?");
+            mysqli_stmt_bind_param($statement, 'i', $targetId);
+            mysqli_stmt_execute($statement);
+            mysqli_stmt_close($statement);
+            [$status] = requestMessageVisibilityTest($viewerCookie, '/profile-social-activity.php?user=' . $targetId);
+            checkMessageVisibilityTest($status === 404, ucfirst($type) . ' activity remains unavailable when either participant blocks the other.');
+        }
         [$status] = requestMessageVisibilityTest($viewerCookie, '/pages/profile.php?id=' . $targetId);
         checkMessageVisibilityTest($status === 404, 'A blocked user’s profile is unavailable in either block direction.');
         [$status] = requestMessageVisibilityTest($viewerCookie, '/pages/messages.php?user=' . $targetId);
@@ -263,6 +350,25 @@ try {
         mysqli_stmt_execute($statement);
         mysqli_stmt_close($statement);
     }
+
+    [$status] = requestMessageVisibilityTest($targetCookie, '/pages/settings.php', [
+        'action' => 'disconnect_steam', 'token' => $targetSettingsToken[1],
+    ]);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM steam_connections WHERE user_id = ?');
+    mysqli_stmt_bind_param($statement, 'i', $targetId);
+    mysqli_stmt_execute($statement);
+    $targetSteamConnectionCount = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkMessageVisibilityTest($status === 302 && $targetSteamConnectionCount === 0, 'A user can disconnect their own Steam connection.');
+    [$status] = requestMessageVisibilityTest($targetCookie, '/pages/settings.php', [
+        'action' => 'disconnect_spotify', 'token' => $targetSettingsToken[1],
+    ]);
+    $statement = mysqli_prepare($conn, 'SELECT COUNT(*) AS total FROM spotify_connections WHERE user_id = ?');
+    mysqli_stmt_bind_param($statement, 'i', $targetId);
+    mysqli_stmt_execute($statement);
+    $targetSpotifyConnectionCount = (int) mysqli_fetch_assoc(mysqli_stmt_get_result($statement))['total'];
+    mysqli_stmt_close($statement);
+    checkMessageVisibilityTest($status === 302 && $targetSpotifyConnectionCount === 0, 'A user can disconnect their own Spotify connection.');
 } catch (Throwable $exception) {
     $failure = $exception->getMessage();
 } finally {

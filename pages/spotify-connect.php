@@ -28,7 +28,7 @@ if (!consumeSecurityRateLimit($conn, 'spotify_connect_user', (string) $userId, 1
     exit;
 }
 $expiresAt = date('Y-m-d H:i:s', time() + 600);
-mysqli_query($conn, 'DELETE FROM spotify_oauth_requests WHERE expires_at < NOW()');
+mysqli_query($conn, 'DELETE FROM spotify_oauth_requests WHERE expires_at < UTC_TIMESTAMP()');
 $statement = mysqli_prepare($conn, 'INSERT INTO spotify_oauth_requests (state, user_id, code_verifier, expires_at) VALUES (?, ?, ?, ?)');
 mysqli_stmt_bind_param($statement, 'siss', $state, $userId, $verifier, $expiresAt);
 mysqli_stmt_execute($statement);

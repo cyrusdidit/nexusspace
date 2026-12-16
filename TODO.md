@@ -19,13 +19,14 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 2. Account connections
 
-- [ ] Verify Spotify connect, reconnect, disconnect, token refresh, current activity, song search, and playback through the browser.
-- [ ] Verify Steam connect, reconnect, disconnect, game activity, and one Steam account shared by multiple NexusSpace accounts.
-- [ ] Test status visibility independently for custom status, Spotify, and Steam, as owner/friend/stranger/blocked user.
+- [x] Verify local Spotify and Steam connect/reconnect initiation, CSRF/session binding, account-scoped disconnect, and shared Steam IDs across NexusSpace accounts (`tests/message_status_visibility_http_test.php`). Fixed OAuth-request cleanup to compare expiry timestamps in UTC; local MySQL runs in Riga time while PHP stores these expiries in UTC.
+- [ ] Complete Spotify provider callback/reconnect, token refresh, live activity, song search, and actual browser playback checks. These require an interactive Spotify account and a browser; the local HTTP test only verifies safe OAuth initiation, and the playback JS test could not run because Node.js is unavailable in this environment.
+- [ ] Complete Steam provider callback/reconnect and live game-activity checks with an interactive Steam account. Local shared-ID storage and account-scoped disconnect are verified; live provider activity is not.
+- [x] Test custom status, Spotify, and Steam visibility independently for owner, friend, stranger, and both block directions. The supported audience choices are Friends and Hidden (`tests/message_status_visibility_http_test.php`).
 
 ## 3. Finish the planned social features
 
-- [ ] Verify notification creation, read/unread state, destinations, deduplication, and deleted or inaccessible content.
+- [x] Verify notification creation, read/unread state, destinations, deduplication, and deleted or inaccessible content. HTTP coverage checks comment and message destinations, unread/read/read-all state, deduplication, removal of deleted-message and deleted-comment notifications, admin-removed posts, and notifications hidden by friendship/block privacy (`tests/post_media_authorization_http_test.php`, `tests/message_status_visibility_http_test.php`). The notification feed and unread count now omit notifications whose message/comment entity was deleted or no longer exists.
 
 ## 4. Profile customization and visual polish
 

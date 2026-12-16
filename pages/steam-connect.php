@@ -26,7 +26,7 @@ if (!consumeSecurityRateLimit($conn, 'steam_connect_user', (string) $userId, 10,
     exit;
 }
 $expiresAt = date('Y-m-d H:i:s', time() + 600);
-mysqli_query($conn, 'DELETE FROM steam_auth_requests WHERE expires_at < NOW()');
+mysqli_query($conn, 'DELETE FROM steam_auth_requests WHERE expires_at < UTC_TIMESTAMP()');
 $statement = mysqli_prepare($conn, 'INSERT INTO steam_auth_requests (state, user_id, expires_at) VALUES (?, ?, ?)');
 mysqli_stmt_bind_param($statement, 'sis', $state, $userId, $expiresAt);
 mysqli_stmt_execute($statement);
