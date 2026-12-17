@@ -2930,7 +2930,7 @@ html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popov
 html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover[hidden] { display: none; }
 html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover input[type="search"] { box-sizing: border-box; flex: 1 1 auto; min-width: 0; }
 html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover > button { flex: 0 0 auto; }
-html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel { position: fixed; z-index: 70; top: 24px; right: 12px; box-sizing: border-box; width: 40px; height: 40px; min-height: 40px; margin: 0; overflow: visible; border: 0; background: transparent; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel { position: fixed; z-index: 70; top: 24px; right: calc(12px + 1vw); box-sizing: border-box; width: 40px; height: 40px; min-height: 40px; margin: 0; overflow: visible; border: 0; background: transparent; }
 html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-heading { box-sizing: border-box; width: 40px; height: 40px; border: 0; border-radius: 9px; background: transparent; }
 html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-toggle { position: relative; display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; min-height: 40px; border-radius: 9px; cursor: pointer; }
 html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notification-bell-icon { width: 22px; height: 22px; object-fit: contain; filter: brightness(0) invert(1); }
