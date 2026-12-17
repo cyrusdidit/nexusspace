@@ -403,6 +403,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const progress = postComposer.querySelector('[data-post-upload-progress]');
         const status = postComposer.querySelector('[data-post-upload-status]');
         const xhr = new XMLHttpRequest();
+        // Capture successful controls before locking the composer. Disabled
+        // controls are omitted from FormData, which otherwise made the server
+        // receive an empty title/content/media payload.
+        const formData = new FormData(postComposer);
         const submitUrl = postComposer.getAttribute('action') || window.location.href;
         xhr.open('POST', submitUrl);
         xhr.setRequestHeader('Accept', 'application/json');
@@ -410,6 +414,7 @@ document.addEventListener('DOMContentLoaded', () => {
         postComposerSubmitting = true;
         setComposerLocked(false);
         if (uploadState) uploadState.hidden = false;
+        uploadState?.classList.remove('has-error');
         if (progress) progress.value = 0;
         if (status) status.textContent = 'Publishing...';
         xhr.upload.addEventListener('progress', (uploadEvent) => {
@@ -427,11 +432,18 @@ document.addEventListener('DOMContentLoaded', () => {
                     ok: false,
                     error: xhr.status === 404
                         ? 'The post submission address could not be found. Refresh the page and try again.'
-                        : 'The server returned an invalid response. Refresh the page and try again.',
+                        : xhr.status === 413
+                            ? 'The server rejected this upload because it is too large. Your draft is still here; try a smaller file.'
+                            : xhr.status
+                                ? `The server could not publish this post (HTTP ${xhr.status}). Your draft is still here; try again.`
+                                : 'The server returned an unreadable response. Your draft is still here; try again.',
                 };
             }
             if (xhr.status < 200 || xhr.status >= 300 || !data.ok) {
-                if (status) status.textContent = data.error || 'The post could not be published.';
+                if (status) status.textContent = data.error || (xhr.status
+                    ? `The post could not be published (server returned ${xhr.status}). Your draft is still here; try again.`
+                    : 'The post could not be published. Your draft is still here; check your connection and try again.');
+                uploadState?.classList.add('has-error');
                 postComposerSubmitting = false;
                 setComposerLocked(document.body.dataset.postActionActive === 'edit');
                 return;
@@ -454,11 +466,18 @@ document.addEventListener('DOMContentLoaded', () => {
             window.setTimeout(() => { if (uploadState) uploadState.hidden = true; }, 1200);
         });
         xhr.addEventListener('error', () => {
-            if (status) status.textContent = 'The upload connection failed. Please try again.';
+            if (status) status.textContent = 'The upload connection failed. Your draft is still here; check your connection and try again.';
+            uploadState?.classList.add('has-error');
             postComposerSubmitting = false;
             setComposerLocked(document.body.dataset.postActionActive === 'edit');
         });
-        xhr.send(new FormData(postComposer));
+        xhr.addEventListener('abort', () => {
+            if (status) status.textContent = 'The post upload was interrupted. Your draft is still here; try again.';
+            uploadState?.classList.add('has-error');
+            postComposerSubmitting = false;
+            setComposerLocked(document.body.dataset.postActionActive === 'edit');
+        });
+        xhr.send(formData);
     });
 
     const notificationsPanel = document.querySelector('[data-notifications]');
@@ -723,8 +742,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const appearancePanel = document.querySelector('[data-dashboard-appearance-panel]');
     const appearanceClose = document.querySelector('[data-dashboard-appearance-close]');
     const appearanceForm = document.querySelector('[data-dashboard-appearance-form]');
+    const appearanceRegionInput = document.querySelector('[data-dashboard-region]');
+    const dashboardUserHeaderEdit = document.querySelector('[data-dashboard-user-header-edit]');
     const appearanceStatus = document.querySelector('[data-dashboard-appearance-status]');
     const dashboardBackground = document.querySelector('[data-dashboard-background]');
+    const dashboardUserHeader = document.querySelector('[data-dashboard-user-header]');
     const backgroundSurface = document.querySelector('[data-dashboard-background-surface]');
     const backgroundPreview = document.querySelector('[data-dashboard-background-preview]');
     const backgroundColor = document.querySelector('[data-dashboard-background-color]');
@@ -813,16 +835,42 @@ document.addEventListener('DOMContentLoaded', () => {
         setAppearanceOpen(appearancePanel.dataset.open === 'true');
     }
 
+    dashboardUserHeaderEdit?.addEventListener('click', () => {
+        if (appearanceRegionInput) appearanceRegionInput.value = 'dashboard_header';
+        const url = new URL(window.location.href);
+        url.searchParams.set('appearance_region', 'dashboard_header');
+        url.searchParams.set('appearance_open', '1');
+        window.location.assign(url);
+    });
+
     if (backgroundColor && dashboardBackground) {
         backgroundColor.addEventListener('input', () => {
-            dashboardBackground.style.backgroundColor = backgroundColor.value;
+            if (appearanceRegionInput?.value === 'dashboard_header' && dashboardUserHeader) {
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-image', 'none');
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-color', backgroundColor.value);
+                dashboardUserHeader.dataset.userHeaderColor = 'true';
+            } else {
+                dashboardBackground.style.backgroundColor = backgroundColor.value;
+            }
             if (backgroundValue) backgroundValue.value = backgroundColor.value.toUpperCase();
         });
     }
 
     const applyBackgroundImage = () => {
-        if (!appearancePanel || !backgroundSurface || !backgroundPreview) return;
+        if (!appearancePanel) return;
         const imageUrl = previewImageUrl || appearancePanel.dataset.savedImage;
+        if (appearanceRegionInput?.value === 'dashboard_header' && dashboardUserHeader) {
+            if (!imageUrl) return;
+            if (imageUrl === 'assets/images/y2k-sky-water.png') {
+                dashboardUserHeader.style.removeProperty('--dashboard-user-header-image');
+            } else {
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-image', `url("${imageUrl}")`);
+            }
+            dashboardUserHeader.style.removeProperty('--dashboard-user-header-color');
+            delete dashboardUserHeader.dataset.userHeaderColor;
+            return;
+        }
+        if (!backgroundSurface || !backgroundPreview) return;
         backgroundSurface.hidden = !imageUrl;
         if (!imageUrl) return;
         const imageFit = imageFits.find((control) => control.checked)?.value || 'cover';
@@ -850,7 +898,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (colorOption) colorOption.hidden = mode !== 'color';
         if (imageOption) imageOption.hidden = mode !== 'image';
         if (mode === 'color') {
-            if (backgroundSurface) backgroundSurface.hidden = true;
+            if (appearanceRegionInput?.value === 'dashboard_header' && dashboardUserHeader && backgroundColor) {
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-image', 'none');
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-color', backgroundColor.value);
+                dashboardUserHeader.dataset.userHeaderColor = 'true';
+            } else if (backgroundSurface) {
+                backgroundSurface.hidden = true;
+            }
         } else {
             applyBackgroundImage();
         }
@@ -865,7 +919,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }));
 
     imageBlur?.addEventListener('input', () => {
-        if (backgroundSurface) backgroundSurface.style.filter = `blur(${imageBlur.value}px)`;
+        if (appearanceRegionInput?.value !== 'dashboard_header' && backgroundSurface) backgroundSurface.style.filter = `blur(${imageBlur.value}px)`;
         if (imageBlurValue) imageBlurValue.value = `${imageBlur.value}px`;
     });
 
@@ -898,7 +952,8 @@ document.addEventListener('DOMContentLoaded', () => {
         let cropIsGif = false;
 
         const configureCropFrame = () => {
-            const bounds = dashboardBackground?.getBoundingClientRect();
+            const cropTarget = appearanceRegionInput?.value === 'dashboard_header' ? dashboardUserHeader : dashboardBackground;
+            const bounds = cropTarget?.getBoundingClientRect();
             const targetWidth = Math.max(1, bounds?.width || window.innerWidth);
             const targetHeight = Math.max(1, bounds?.height || window.innerHeight);
             const aspectRatio = targetWidth / targetHeight;
@@ -1078,7 +1133,21 @@ document.addEventListener('DOMContentLoaded', () => {
         appearancePanel.dataset.savedImage = data.imageUrl || '';
         if (backgroundColor) backgroundColor.value = data.backgroundColor;
         if (backgroundValue) backgroundValue.value = data.backgroundColor.toUpperCase();
-        if (dashboardBackground) {
+        if (data.region === 'dashboard_header' && dashboardUserHeader) {
+            if (data.backgroundType === 'color') {
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-image', 'none');
+                dashboardUserHeader.style.setProperty('--dashboard-user-header-color', data.backgroundColor);
+                dashboardUserHeader.dataset.userHeaderColor = 'true';
+            } else {
+                if (data.imageUrl === 'assets/images/y2k-sky-water.png') {
+                    dashboardUserHeader.style.removeProperty('--dashboard-user-header-image');
+                } else {
+                    dashboardUserHeader.style.setProperty('--dashboard-user-header-image', `url("${data.imageUrl}")`);
+                }
+                dashboardUserHeader.style.removeProperty('--dashboard-user-header-color');
+                delete dashboardUserHeader.dataset.userHeaderColor;
+            }
+        } else if (dashboardBackground) {
             if (data.backgroundColor.toLowerCase() === '#dff2ff') {
                 dashboardBackground.style.removeProperty('background-color');
             } else {
@@ -1115,7 +1184,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 backgroundThumbnail = emptyThumbnail;
             }
         }
-        if (imageRemove) imageRemove.hidden = !data.imageUrl;
+        if (imageRemove) imageRemove.hidden = !data.imageUrl || data.imageUrl === 'assets/images/y2k-sky-water.png';
         const savedMode = backgroundModes.find((control) => control.value === data.backgroundType);
         if (savedMode) savedMode.checked = true;
         setBackgroundMode(data.backgroundType);

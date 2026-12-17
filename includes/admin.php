@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 function nexusSpaceAdminIds(): array
 {
-    $configuredIds = getenv('NEXUSSPACE_ADMIN_USER_IDS');
+    $configuredIds = nexusspaceGetenv('NEXUSSPACE_ADMIN_USER_IDS');
     if (!is_string($configuredIds) || trim($configuredIds) === '') return [];
 
     $ids = [];

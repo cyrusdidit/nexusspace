@@ -99,6 +99,7 @@ $backgroundSourceLabels = [
     'profile_cover' => 'Profile cover',
     'profile_posts' => 'Profile posts',
     'dashboard_feed' => 'Dashboard feed',
+    'dashboard_header' => 'Dashboard name banner',
 ];
 $copiedSource = is_string($_GET['appearance_copied'] ?? null) ? $_GET['appearance_copied'] : '';
 $appearanceNotice = '';
@@ -622,7 +623,7 @@ if ($selectedFriend) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-site-theme-user="<?= $currentUserId ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

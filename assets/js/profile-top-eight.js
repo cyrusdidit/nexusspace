@@ -13,6 +13,9 @@ if (topEightForm) {
     const searchToggle = topEightForm.querySelector('[data-top-eight-search-toggle]');
     const searchPanel = topEightForm.querySelector('[data-top-eight-search-panel]');
     const searchInput = topEightForm.querySelector('[data-top-eight-search]');
+    // Keep the floating picker under <body> so profile/sidebar stacking and
+    // overflow rules cannot clip it when the Top 8 editor opens.
+    if (picker && picker.parentElement !== document.body) document.body.append(picker);
     let originalTop = [];
     let originalPool = [];
     let draggedItem = null;
@@ -193,12 +196,14 @@ if (topEightForm) {
         }
     });
 
-    topEightForm.addEventListener('click', (event) => {
+    const handleItemClick = (event) => {
         const item = event.target.closest('[data-top-eight-item]');
         if (!item) return;
         if (event.target.closest('[data-top-eight-remove]')) moveToPool(item);
         if (event.target.closest('[data-top-eight-add]')) moveToTop(item);
-    });
+    };
+    topEightForm.addEventListener('click', handleItemClick);
+    picker?.addEventListener('click', handleItemClick);
     topEightForm.addEventListener('dragstart', (event) => {
         draggedItem = event.target.closest('[data-top-eight-item]');
         if (!draggedItem || !topEightForm.classList.contains('is-editing')) return;

@@ -7,7 +7,7 @@ require_once __DIR__ . '/provider_errors.php';
 
 function steamApiKey(): string
 {
-    return trim((string) (getenv('STEAM_WEB_API_KEY') ?: ''));
+    return trim((string) (nexusspaceGetenv('STEAM_WEB_API_KEY') ?: ''));
 }
 
 function steamIsConfigured(): bool
@@ -17,7 +17,7 @@ function steamIsConfigured(): bool
 
 function steamAppUrl(): string
 {
-    return rtrim(trim((string) (getenv('NEXUSSPACE_URL') ?: '')), '/');
+    return rtrim(trim((string) (nexusspaceGetenv('NEXUSSPACE_URL') ?: '')), '/');
 }
 
 function steamSettingsUrl(string $status): string

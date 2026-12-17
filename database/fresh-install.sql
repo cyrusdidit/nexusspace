@@ -1,5 +1,5 @@
 -- NexusSpace: complete schema for a NEW, EMPTY database.
--- Includes migrations through 20261127. Do not run those migrations again.
+-- Includes migrations through 20261217. Do not run those migrations again.
 -- No DROP statements; existing tables cause an error rather than being replaced.
 CREATE DATABASE IF NOT EXISTS nexusspace CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE nexusspace;
@@ -25,6 +25,7 @@ CREATE TABLE users (
     custom_status_audience ENUM('public','friends','none') NOT NULL DEFAULT 'friends',
     spotify_status_audience ENUM('public','friends','none') NOT NULL DEFAULT 'friends',
     steam_status_audience ENUM('public','friends','none') NOT NULL DEFAULT 'friends',
+    top_eight_tip_dismissed_at DATETIME NULL,
     activity_state ENUM('online','idle','offline') NOT NULL DEFAULT 'offline',
     last_active_at DATETIME NULL,
     UNIQUE KEY users_username (username),
@@ -140,7 +141,7 @@ CREATE TABLE profile_customizations (
 
 CREATE TABLE user_backgrounds (
     user_id INT UNSIGNED NOT NULL,
-    region ENUM('messages', 'profile_cover', 'profile_posts', 'dashboard_feed') NOT NULL,
+    region ENUM('messages', 'profile_cover', 'profile_posts', 'dashboard_feed', 'dashboard_header') NOT NULL,
     background_type ENUM('color', 'image', 'linked') NOT NULL DEFAULT 'color',
     color_value CHAR(7) DEFAULT NULL,
     image_path VARCHAR(255) DEFAULT NULL,
@@ -149,7 +150,7 @@ CREATE TABLE user_backgrounds (
     image_position_x DECIMAL(5,2) NOT NULL DEFAULT 50.00,
     image_position_y DECIMAL(5,2) NOT NULL DEFAULT 50.00,
     image_zoom DECIMAL(4,2) NOT NULL DEFAULT 1.00,
-    linked_region ENUM('messages', 'profile_cover', 'profile_posts', 'dashboard_feed') DEFAULT NULL,
+    linked_region ENUM('messages', 'profile_cover', 'profile_posts', 'dashboard_feed', 'dashboard_header') DEFAULT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, region),
     CONSTRAINT fk_user_backgrounds_user

@@ -14,8 +14,8 @@ if (!nexusspaceIsDevelopment()) {
     exit(1);
 }
 
-$dbHost = strtolower(trim((string) getenv('DB_HOST')));
-$dbName = (string) getenv('DB_NAME');
+$dbHost = strtolower(trim((string) nexusspaceGetenv('DB_HOST')));
+$dbName = (string) nexusspaceGetenv('DB_NAME');
 if (!in_array($dbHost, ['localhost', '127.0.0.1', '::1'], true) || $dbName !== 'nexusspace') {
     fwrite(STDERR, "Refusing to seed: expected the local nexusspace database.\n");
     exit(1);

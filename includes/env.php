@@ -10,6 +10,21 @@ if (PHP_SAPI !== 'cli') {
     error_reporting(E_ALL);
 }
 
+/**
+ * Read request-local values loaded from config files before falling back to
+ * the process environment. Avoid putenv(): under threaded Apache, changing
+ * process environment variables per request can race with concurrent requests.
+ */
+function nexusspaceGetenv(string $name): string|false
+{
+    $values = $GLOBALS['nexusspace_environment'] ?? [];
+    if (is_array($values) && array_key_exists($name, $values)) return $values[$name];
+    foreach ([$_SERVER, $_ENV] as $source) {
+        if (array_key_exists($name, $source) && is_string($source[$name])) return $source[$name];
+    }
+    return getenv($name);
+}
+
 function loadLocalEnvironment(string $path): void
 {
     if (!is_file($path)) return;
@@ -19,13 +34,13 @@ function loadLocalEnvironment(string $path): void
 
     // Keep source-adjacent .env files for local development only. Hosted
     // deployments must inject secrets through the process or secret manager.
-    $environment = getenv('NEXUSSPACE_ENV');
+    $environment = nexusspaceGetenv('NEXUSSPACE_ENV');
     if ($environment === false) $environment = (string) ($values['NEXUSSPACE_ENV'] ?? '');
     if (!in_array(strtolower(trim((string) $environment)), ['development', 'dev', 'local'], true)) return;
 
     foreach ($values as $name => $value) {
-        if (!is_string($name) || !is_string($value) || getenv($name) !== false) continue;
-        putenv($name . '=' . $value);
+        if (!is_string($name) || !is_string($value) || nexusspaceGetenv($name) !== false) continue;
+        $GLOBALS['nexusspace_environment'][$name] = $value;
         $_ENV[$name] = $value;
     }
 }
@@ -43,8 +58,8 @@ function loadExternalEnvironment(string $path): bool
     $values = parse_ini_file($resolvedPath, false, INI_SCANNER_RAW);
     if (!is_array($values)) return false;
     foreach ($values as $name => $value) {
-        if (!is_string($name) || !is_string($value) || getenv($name) !== false) continue;
-        putenv($name . '=' . $value);
+        if (!is_string($name) || !is_string($value) || nexusspaceGetenv($name) !== false) continue;
+        $GLOBALS['nexusspace_environment'][$name] = $value;
         $_ENV[$name] = $value;
     }
     return true;
@@ -52,14 +67,14 @@ function loadExternalEnvironment(string $path): bool
 
 $projectEnvironmentPath = dirname(__DIR__) . '/.env';
 loadLocalEnvironment($projectEnvironmentPath);
-$externalEnvironmentPath = getenv('NEXUSSPACE_ENV_FILE');
+$externalEnvironmentPath = nexusspaceGetenv('NEXUSSPACE_ENV_FILE');
 if (is_string($externalEnvironmentPath) && trim($externalEnvironmentPath) !== '') {
     loadExternalEnvironment(trim($externalEnvironmentPath));
 }
 
 function nexusspaceIsDevelopment(): bool
 {
-    return in_array(strtolower(trim((string) (getenv('NEXUSSPACE_ENV') ?: 'production'))), ['development', 'dev', 'local'], true);
+    return in_array(strtolower(trim((string) (nexusspaceGetenv('NEXUSSPACE_ENV') ?: 'production'))), ['development', 'dev', 'local'], true);
 }
 
 function nexusspaceIsValidPublicUrl(string $url): bool

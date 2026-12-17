@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const cssTargetSelector = advancedForm.querySelector('[data-inline-css-target-selector]');
     const cssInsert = advancedForm.querySelector('[data-inline-css-insert]');
     const cssHoverLabel = document.querySelector('[data-profile-css-hover-label]');
+    if (cssHoverLabel && cssHoverLabel.parentElement !== document.body) document.body.append(cssHoverLabel);
     const removeWallpaperField = advancedForm.querySelector('[data-inline-remove-wallpaper]');
     const undoButtons = [...document.querySelectorAll('[data-inline-undo]')];
     const redoButtons = [...document.querySelectorAll('[data-inline-redo]')];
@@ -454,6 +455,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cssHoverLabel) {
             cssHoverLabel.textContent = cssTargetName(target);
             cssHoverLabel.hidden = false;
+            positionCssHoverLabel(event);
         }
     }, true);
     document.addEventListener('click', (event) => {
@@ -471,10 +473,14 @@ document.addEventListener('DOMContentLoaded', () => {
         showContrastHighlights([selectedCssElement]);
         setCssTarget(target, true);
     }, true);
+    const positionCssHoverLabel = (event) => {
+        if (!cssHoverLabel || cssHoverLabel.hidden) return;
+        cssHoverLabel.style.left = `${Math.max(8, Math.min(window.innerWidth - cssHoverLabel.offsetWidth - 8, event.clientX + 12))}px`;
+        cssHoverLabel.style.top = `${Math.max(8, Math.min(window.innerHeight - cssHoverLabel.offsetHeight - 8, event.clientY + 12))}px`;
+    };
     document.addEventListener('mousemove', (event) => {
         if (!cssInspectorActive() || !cssHoverLabel || cssHoverLabel.hidden) return;
-        cssHoverLabel.style.left = `${Math.min(window.innerWidth - cssHoverLabel.offsetWidth - 8, event.clientX + 12)}px`;
-        cssHoverLabel.style.top = `${Math.min(window.innerHeight - cssHoverLabel.offsetHeight - 8, event.clientY + 12)}px`;
+        positionCssHoverLabel(event);
     }, true);
     document.addEventListener('mouseout', (event) => {
         if (!cssInspectorActive() || !hoveredTarget || hoveredTarget.contains(event.relatedTarget)) return;
@@ -495,7 +501,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const prefix = cssField.value.trimEnd();
         const rule = `${cssSelectorForTarget(activeCssTarget)} {\n    \n}`;
         cssField.value = `${prefix}${prefix ? '\n\n' : ''}${rule}\n`;
-        const caret = cssField.value.indexOf('\n    \n', cssField.value.length - rule.length - 2) + 5;
+        const ruleStart = cssField.value.length - rule.length - 1;
+        const openingBrace = cssField.value.indexOf('{', ruleStart);
+        const caret = openingBrace + 6;
         cssField.dispatchEvent(new Event('input', { bubbles: true }));
         cssField.focus();
         cssField.setSelectionRange(caret, caret);

@@ -99,6 +99,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && (int) ($_SERVER['C
     echo json_encode(['ok' => false, 'error' => 'The upload is larger than the server accepts. Choose fewer or smaller files.']);
     exit;
 }
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'dismiss_top_eight_tip') {
+    if (!isset($_SESSION['user_id'])) {
+        header('Location: pages/login.php');
+        exit;
+    }
+    requireSecurityCsrf();
+    $userId = (int) $_SESSION['user_id'];
+    $dismissTip = mysqli_prepare($conn, 'UPDATE users SET top_eight_tip_dismissed_at = UTC_TIMESTAMP() WHERE id = ? AND top_eight_tip_dismissed_at IS NULL');
+    mysqli_stmt_bind_param($dismissTip, 'i', $userId);
+    mysqli_stmt_execute($dismissTip);
+    mysqli_stmt_close($dismissTip);
+    header('Location: index.php');
+    exit;
+}
+
 $postInteractions = [];
 $currentGame = null;
 $currentMusic = null;
@@ -191,6 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     }
 
     $token = $_POST['csrf_token'] ?? '';
+    $dashboardAppearanceRegion = is_string($_POST['background_region'] ?? null) && in_array($_POST['background_region'], ['dashboard_feed', 'dashboard_header'], true) ? $_POST['background_region'] : 'dashboard_feed';
     $submittedType = is_string($_POST['background_type'] ?? null) ? $_POST['background_type'] : '';
     $submittedColor = is_string($_POST['background_color'] ?? null) ? strtolower($_POST['background_color']) : '';
     $submittedFit = is_string($_POST['image_fit'] ?? null) ? $_POST['image_fit'] : '';
@@ -212,7 +229,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
     } else {
         $appearanceUserId = (int) $_SESSION['user_id'];
         $appearanceSettings = readUserBackgroundSettings($conn, $appearanceUserId);
-        $currentDashboardSetting = $appearanceSettings['dashboard_feed'];
+        $currentDashboardSetting = $appearanceSettings[$dashboardAppearanceRegion];
         $previousImagePath = $currentDashboardSetting['image_path'];
         $savedImagePath = $previousImagePath;
         try {
@@ -227,7 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
             saveUserBackgroundSetting(
                 $conn,
                 $appearanceUserId,
-                'dashboard_feed',
+                $dashboardAppearanceRegion,
                 $submittedType,
                 $submittedColor,
                 $savedImagePath,
@@ -253,6 +270,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'updat
                     'positionX' => $submittedPositionX,
                     'positionY' => $submittedPositionY,
                     'zoom' => $submittedZoom,
+                    'region' => $dashboardAppearanceRegion,
                 ]);
                 exit;
             }
@@ -301,31 +319,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     } else {
         $appearanceUserId = (int) $_SESSION['user_id'];
         $appearanceSettings = readUserBackgroundSettings($conn, $appearanceUserId);
-        $currentDashboardSetting = $appearanceSettings['dashboard_feed'];
+        $dashboardAppearanceRegion = is_string($_POST['background_region'] ?? null) && in_array($_POST['background_region'], ['dashboard_feed', 'dashboard_header'], true) ? $_POST['background_region'] : 'dashboard_feed';
+        $currentDashboardSetting = $appearanceSettings[$dashboardAppearanceRegion];
         $previousImagePath = $currentDashboardSetting['image_path'];
         $isReset = $_POST['action'] === 'reset_dashboard_background';
-        $nextColor = $isReset ? USER_BACKGROUND_DEFAULTS['dashboard_feed'] : $currentDashboardSetting['color_value'];
+        $nextColor = $isReset ? USER_BACKGROUND_DEFAULTS[$dashboardAppearanceRegion] : $currentDashboardSetting['color_value'];
+        $nextType = $isReset && $dashboardAppearanceRegion === 'dashboard_header' ? 'image' : 'color';
+        $nextImagePath = $nextType === 'image' ? USER_BACKGROUND_DEFAULT_IMAGE : null;
         $nextFit = $isReset ? 'cover' : $currentDashboardSetting['image_fit'];
         $nextBlur = $isReset ? 0 : $currentDashboardSetting['image_blur'];
         $nextPositionX = $isReset ? 50.0 : $currentDashboardSetting['image_position_x'];
         $nextPositionY = $isReset ? 50.0 : $currentDashboardSetting['image_position_y'];
         $nextZoom = $isReset ? 1.0 : $currentDashboardSetting['image_zoom'];
-        saveUserBackgroundSetting($conn, $appearanceUserId, 'dashboard_feed', 'color', $nextColor, null, null, $nextFit, $nextBlur, $nextPositionX, $nextPositionY, $nextZoom);
+        if ($isReset && $dashboardAppearanceRegion === 'dashboard_header') {
+            $deleteSetting = mysqli_prepare($conn, 'DELETE FROM user_backgrounds WHERE user_id = ? AND region = ?');
+            mysqli_stmt_bind_param($deleteSetting, 'is', $appearanceUserId, $dashboardAppearanceRegion);
+            mysqli_stmt_execute($deleteSetting);
+            mysqli_stmt_close($deleteSetting);
+        } else {
+            saveUserBackgroundSetting($conn, $appearanceUserId, $dashboardAppearanceRegion, $nextType, $nextColor, $nextImagePath, null, $nextFit, $nextBlur, $nextPositionX, $nextPositionY, $nextZoom);
+        }
         deleteUserBackgroundImageIfUnused($conn, $previousImagePath, $appearanceUserId);
 
         if ($dashboardAppearanceJson) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode([
                 'ok' => true,
-                'backgroundType' => 'color',
+                'backgroundType' => $nextType,
                 'backgroundColor' => $nextColor,
-                'imageUrl' => '',
+                'imageUrl' => $nextImagePath ?? '',
                 'imageFit' => $nextFit,
                 'imageBlur' => $nextBlur,
                 'positionX' => $nextPositionX,
                 'positionY' => $nextPositionY,
                 'zoom' => $nextZoom,
-                'notice' => $isReset ? 'Settings reset, no going back now!' : 'Background image removed. Your color was kept.',
+                'region' => $dashboardAppearanceRegion,
+                'notice' => $isReset ? 'Default appearance restored.' : 'Background image removed. Your color was kept.',
             ]);
             exit;
         }
@@ -356,6 +385,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'copy_
 
     $token = $_POST['csrf_token'] ?? '';
     $sourceRegion = is_string($_POST['source_region'] ?? null) ? $_POST['source_region'] : '';
+    $dashboardAppearanceRegion = is_string($_POST['background_region'] ?? null) && in_array($_POST['background_region'], ['dashboard_feed', 'dashboard_header'], true) ? $_POST['background_region'] : 'dashboard_feed';
     if (!is_string($token) || !hash_equals($_SESSION['dashboard_appearance_csrf'], $token)) {
         $dashboardAppearanceError = 'Your session changed. Please refresh the page and try again.';
     } elseif (!isset($copySources[$sourceRegion])) {
@@ -364,7 +394,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'copy_
         $appearanceUserId = (int) $_SESSION['user_id'];
         $appearanceSettings = readUserBackgroundSettings($conn, $appearanceUserId);
         $sourceBackground = resolveUserBackground($appearanceSettings, $sourceRegion);
-        $previousImagePath = $appearanceSettings['dashboard_feed']['image_path'];
+        $previousImagePath = $appearanceSettings[$dashboardAppearanceRegion]['image_path'];
         $copiedImagePath = null;
         try {
             $copiedImagePath = duplicateUserBackgroundImage($sourceBackground['image_path'], $appearanceUserId);
@@ -372,7 +402,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'copy_
             saveUserBackgroundSetting(
                 $conn,
                 $appearanceUserId,
-                'dashboard_feed',
+                $dashboardAppearanceRegion,
                 $copiedType,
                 $sourceBackground['color_value'],
                 $copiedImagePath,
@@ -398,6 +428,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'copy_
                     'positionX' => $sourceBackground['image_position_x'],
                     'positionY' => $sourceBackground['image_position_y'],
                     'zoom' => $sourceBackground['image_zoom'],
+                    'region' => $dashboardAppearanceRegion,
                     'notice' => 'Settings copied from ' . $copySources[$sourceRegion] . '.',
                 ]);
                 exit;
@@ -546,7 +577,17 @@ if ($isLoggedIn) {
     $userId = $dashboardUserId;
     $dashboardBackgroundSettings = readUserBackgroundSettings($conn, $userId);
     $dashboardBackground = resolveUserBackground($dashboardBackgroundSettings, 'dashboard_feed');
-    $dashboardUserHeaderBackground = resolveUserBackground($dashboardBackgroundSettings, 'profile_cover');
+    $dashboardUserHeaderBackground = resolveUserBackground($dashboardBackgroundSettings, 'dashboard_header');
+    $dashboardAppearanceRegion = is_string($_GET['appearance_region'] ?? null) && in_array($_GET['appearance_region'], ['dashboard_feed', 'dashboard_header'], true) ? $_GET['appearance_region'] : 'dashboard_feed';
+    $dashboardEditorBackground = resolveUserBackground($dashboardBackgroundSettings, $dashboardAppearanceRegion);
+    $dashboardFeedBackgroundColor = $dashboardBackground['color_value'];
+    $dashboardFeedBackgroundType = $dashboardBackground['background_type'] === 'image' ? 'image' : 'color';
+    $dashboardFeedBackgroundImageUrl = $dashboardBackground['image_path'] ?? '';
+    $dashboardFeedBackgroundFit = $dashboardBackground['image_fit'];
+    $dashboardFeedBackgroundBlur = $dashboardBackground['image_blur'];
+    $dashboardFeedBackgroundPositionX = $dashboardBackground['image_position_x'];
+    $dashboardFeedBackgroundPositionY = $dashboardBackground['image_position_y'];
+    $dashboardFeedBackgroundZoom = $dashboardBackground['image_zoom'];
     $dashboardUserHeaderStyle = '';
     $dashboardUserHeaderColorAttribute = '';
     if ($dashboardUserHeaderBackground['background_type'] === 'image' && $dashboardUserHeaderBackground['image_path'] !== USER_BACKGROUND_DEFAULT_IMAGE) {
@@ -556,14 +597,15 @@ if ($isLoggedIn) {
         $dashboardUserHeaderStyle = '--dashboard-user-header-image: none; --dashboard-user-header-color: ' . htmlspecialchars((string) $dashboardUserHeaderBackground['color_value'], ENT_QUOTES, 'UTF-8');
         $dashboardUserHeaderColorAttribute = ' data-user-header-color="true"';
     }
-    $dashboardBackgroundColor = $dashboardBackground['color_value'];
-    $dashboardBackgroundType = $dashboardBackground['background_type'] === 'image' ? 'image' : 'color';
-    $dashboardBackgroundImageUrl = $dashboardBackground['image_path'] ?? '';
-    $dashboardBackgroundFit = $dashboardBackground['image_fit'];
-    $dashboardBackgroundBlur = $dashboardBackground['image_blur'];
-    $dashboardBackgroundPositionX = $dashboardBackground['image_position_x'];
-    $dashboardBackgroundPositionY = $dashboardBackground['image_position_y'];
-    $dashboardBackgroundZoom = $dashboardBackground['image_zoom'];
+    $dashboardBackgroundColor = $dashboardEditorBackground['color_value'];
+    $dashboardBackgroundType = $dashboardEditorBackground['background_type'] === 'image' ? 'image' : 'color';
+    $dashboardBackgroundImageUrl = $dashboardEditorBackground['image_path'] ?? '';
+    $dashboardBackgroundHasCustomImage = $dashboardBackgroundImageUrl !== '' && $dashboardBackgroundImageUrl !== USER_BACKGROUND_DEFAULT_IMAGE;
+    $dashboardBackgroundFit = $dashboardEditorBackground['image_fit'];
+    $dashboardBackgroundBlur = $dashboardEditorBackground['image_blur'];
+    $dashboardBackgroundPositionX = $dashboardEditorBackground['image_position_x'];
+    $dashboardBackgroundPositionY = $dashboardEditorBackground['image_position_y'];
+    $dashboardBackgroundZoom = $dashboardEditorBackground['image_zoom'];
     if (isset($submittedType) && in_array($submittedType, ['color', 'image'], true)) {
         $dashboardBackgroundType = $submittedType;
     }
@@ -600,7 +642,7 @@ if ($isLoggedIn) {
     mysqli_stmt_execute($activityStatement);
     mysqli_stmt_close($activityStatement);
 
-    $statement = mysqli_prepare($conn, 'SELECT status_text, avatar_path, custom_status_audience, spotify_status_audience, steam_status_audience FROM users WHERE id = ? LIMIT 1');
+    $statement = mysqli_prepare($conn, 'SELECT status_text, avatar_path, custom_status_audience, spotify_status_audience, steam_status_audience, top_eight_tip_dismissed_at FROM users WHERE id = ? LIMIT 1');
     mysqli_stmt_bind_param($statement, 'i', $userId);
     mysqli_stmt_execute($statement);
     $result = mysqli_stmt_get_result($statement);
@@ -610,6 +652,7 @@ if ($isLoggedIn) {
     if ($user) {
         $basicStatus = (string) ($user['status_text'] ?? '');
         $dashboardAvatar = postAvatarPath($user['avatar_path'] ?? null);
+        $showTopEightTip = !$topFriends && empty($user['top_eight_tip_dismissed_at']);
         $statusAudiences = [
             'custom' => (string) ($user['custom_status_audience'] ?? 'friends'),
             'spotify' => (string) ($user['spotify_status_audience'] ?? 'friends'),
@@ -662,7 +705,7 @@ if ($isLoggedIn) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= $isLoggedIn ? ' data-site-theme-user="' . $dashboardUserId . '"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -690,13 +733,13 @@ if ($isLoggedIn) {
         $dashboardAvatar ??= '';
         ?>
         <main class="dashboard" aria-label="NexusSpace dashboard">
-            <span class="dashboard-main-background"<?= strtolower($dashboardBackgroundColor) !== USER_BACKGROUND_DEFAULTS['dashboard_feed'] ? ' style="background-color: ' . htmlspecialchars($dashboardBackgroundColor, ENT_QUOTES, 'UTF-8') . '"' : '' ?> data-dashboard-background aria-hidden="true">
-                <span class="dashboard-background-surface" data-dashboard-background-surface<?= $dashboardBackgroundType === 'image' && $dashboardBackgroundImageUrl !== '' ? '' : ' hidden' ?> style="filter: blur(<?= $dashboardBackgroundBlur ?>px)<?php if ($dashboardBackgroundType === 'image' && $dashboardBackgroundFit === 'tile' && $dashboardBackgroundImageUrl !== ''): ?>; background-image: url(&quot;<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>&quot;); background-repeat: repeat; background-size: auto<?php endif; ?>">
-                    <img src="<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" alt="" data-dashboard-background-preview style="object-fit: <?= $dashboardBackgroundFit === 'contain' ? 'contain' : 'cover' ?>; object-position: <?= $dashboardBackgroundPositionX ?>% <?= $dashboardBackgroundPositionY ?>%; transform: scale(<?= $dashboardBackgroundZoom ?>); transform-origin: <?= $dashboardBackgroundPositionX ?>% <?= $dashboardBackgroundPositionY ?>%"<?= $dashboardBackgroundFit === 'tile' ? ' hidden' : '' ?>>
+            <span class="dashboard-main-background"<?= strtolower($dashboardFeedBackgroundColor) !== USER_BACKGROUND_DEFAULTS['dashboard_feed'] ? ' style="background-color: ' . htmlspecialchars($dashboardFeedBackgroundColor, ENT_QUOTES, 'UTF-8') . '"' : '' ?> data-dashboard-background aria-hidden="true">
+                <span class="dashboard-background-surface" data-dashboard-background-surface<?= $dashboardFeedBackgroundType === 'image' && $dashboardFeedBackgroundImageUrl !== '' ? '' : ' hidden' ?> style="filter: blur(<?= $dashboardFeedBackgroundBlur ?>px)<?php if ($dashboardFeedBackgroundType === 'image' && $dashboardFeedBackgroundFit === 'tile' && $dashboardFeedBackgroundImageUrl !== ''): ?>; background-image: url(&quot;<?= htmlspecialchars($dashboardFeedBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>&quot;); background-repeat: repeat; background-size: auto<?php endif; ?>">
+                    <img src="<?= htmlspecialchars($dashboardFeedBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" alt="" data-dashboard-background-preview style="object-fit: <?= $dashboardFeedBackgroundFit === 'contain' ? 'contain' : 'cover' ?>; object-position: <?= $dashboardFeedBackgroundPositionX ?>% <?= $dashboardFeedBackgroundPositionY ?>%; transform: scale(<?= $dashboardFeedBackgroundZoom ?>); transform-origin: <?= $dashboardFeedBackgroundPositionX ?>% <?= $dashboardFeedBackgroundPositionY ?>%"<?= $dashboardFeedBackgroundFit === 'tile' ? ' hidden' : '' ?>>
                 </span>
             </span>
             <aside class="dashboard-sidebar">
-                <div class="dashboard-user-row"<?= $dashboardUserHeaderColorAttribute ?><?= $dashboardUserHeaderStyle !== '' ? ' style="' . $dashboardUserHeaderStyle . '"' : '' ?>>
+                <div class="dashboard-user-row" data-dashboard-user-header<?= $dashboardUserHeaderColorAttribute ?><?= $dashboardUserHeaderStyle !== '' ? ' style="' . $dashboardUserHeaderStyle . '"' : '' ?>>
                     <a class="dashboard-user" href="pages/profile.php">
                         <span class="dashboard-avatar" aria-hidden="true">
                             <span class="mini-avatar"><span><?= $initial ?></span><?php if ($dashboardAvatar !== ''): ?><img src="<?= $dashboardAvatar ?>" alt=""><?php endif; ?></span>
@@ -704,6 +747,7 @@ if ($isLoggedIn) {
                         </span>
                         <span>@<?= $username ?></span>
                     </a>
+                    <button class="dashboard-user-header-edit" type="button" data-dashboard-user-header-edit aria-label="Edit name banner" title="Edit name banner"><span aria-hidden="true">&#9998;</span></button>
                 </div>
 
                 <form class="status-form" method="post">
@@ -775,7 +819,18 @@ if ($isLoggedIn) {
                             </li>
                         <?php endforeach; ?>
                     </ul>
-                    <?php if (!$topFriends): ?><p class="top-eight-empty"><a href="pages/profile.php#profile-top-eight-heading">Choose your Top 8</a></p><?php endif; ?>
+                    <?php if (!empty($showTopEightTip)): ?>
+                        <aside class="top-eight-onboarding" role="status" aria-label="Top 8 friends tip">
+                            <div class="top-eight-onboarding-heading">
+                                <form method="post" action="index.php">
+                                    <input type="hidden" name="action" value="dismiss_top_eight_tip">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                                    <button type="submit" aria-label="Dismiss this tip" title="Dismiss">&times;</button>
+                                </form>
+                            </div>
+                            <p>Add some friends, then pick up to eight to feature here.</p>
+                        </aside>
+                    <?php endif; ?>
                 </section>
 
                 <nav class="sidebar-actions" aria-label="Account actions">
@@ -824,7 +879,7 @@ if ($isLoggedIn) {
                         <div class="post-composer-footer"><span class="post-character-count" data-post-character-count>0/2500</span><div class="post-composer-actions"><label class="post-media-picker" for="post-media" title="Attach media" aria-label="Attach media">+</label><input id="post-media" class="sr-only" type="file" name="post_media[]" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" data-post-media-input multiple><button class="post-composer-cancel" type="button" data-post-composer-cancel>Discard</button><button class="post-submit-button" type="submit">Post</button></div></div>
                         <div class="post-media-preview" data-post-media-preview hidden><div data-post-media-preview-content></div></div>
                     </div>
-                    <div class="post-upload-state" data-post-upload-state hidden><progress max="100" value="0" data-post-upload-progress></progress><span data-post-upload-status role="status"></span></div>
+                    <div class="post-upload-state" data-post-upload-state hidden><progress max="100" value="0" data-post-upload-progress></progress><span data-post-upload-status role="status" aria-live="polite"></span></div>
                     <?php if ($postError): ?><p class="post-error" role="alert"><?= htmlspecialchars($postError, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
                 </form>
                     <button class="dashboard-search-toggle" type="button" aria-label="Search for users" title="Search for users" aria-expanded="false" aria-controls="dashboard-user-search" data-dashboard-search-toggle><img class="dashboard-search-icon-placeholder" src="assets/images/user-search-icon.png" alt="" aria-hidden="true"></button>
@@ -875,7 +930,7 @@ if ($isLoggedIn) {
                     </form>
                 </section>
 
-                <aside class="dashboard-appearance-panel" id="dashboard-appearance-panel" data-dashboard-appearance-panel data-open="<?= $dashboardAppearanceError !== '' ? 'true' : 'false' ?>" data-saved-image="<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="Dashboard appearance" hidden>
+                <aside class="dashboard-appearance-panel" id="dashboard-appearance-panel" data-dashboard-appearance-panel data-open="<?= $dashboardAppearanceError !== '' || ($_GET['appearance_open'] ?? '') === '1' ? 'true' : 'false' ?>" data-saved-image="<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" aria-label="Dashboard appearance" hidden>
                     <header class="dashboard-appearance-header">
                         <h2>Appearance</h2>
                         <button type="button" aria-label="Close dashboard appearance" title="Close" data-dashboard-appearance-close>&times;</button>
@@ -883,8 +938,9 @@ if ($isLoggedIn) {
                     <form class="dashboard-appearance-form" method="post" action="index.php" enctype="multipart/form-data" data-dashboard-appearance-form>
                         <input type="hidden" name="action" value="update_dashboard_background">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardAppearanceCsrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="background_region" value="<?= htmlspecialchars($dashboardAppearanceRegion, ENT_QUOTES, 'UTF-8') ?>" data-dashboard-region>
                         <section>
-                            <h3>Dashboard background</h3>
+                            <h3><?= $dashboardAppearanceRegion === 'dashboard_header' ? 'Dashboard name banner' : 'Dashboard wallpaper' ?></h3>
                             <fieldset class="dashboard-background-modes">
                                 <legend class="sr-only">Background type</legend>
                                 <label><input type="radio" name="background_type" value="color"<?= $dashboardBackgroundType === 'color' ? ' checked' : '' ?> data-dashboard-background-mode> Color</label>
@@ -898,14 +954,14 @@ if ($isLoggedIn) {
                                 </div>
                             </div>
                             <div class="dashboard-background-option" data-dashboard-image-option<?= $dashboardBackgroundType === 'image' ? '' : ' hidden' ?>>
-                                <label for="dashboard-background-image"><?= $dashboardBackgroundImageUrl !== '' ? 'Replace background image' : 'Choose background image' ?></label>
+                                <label for="dashboard-background-image"><?= $dashboardBackgroundHasCustomImage ? 'Replace background image' : 'Choose background image' ?></label>
                                 <?php if ($dashboardBackgroundImageUrl !== ''): ?><img class="dashboard-background-thumbnail" src="<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" alt="Current dashboard background" data-dashboard-background-thumbnail><?php else: ?><div class="dashboard-background-thumbnail is-empty" data-dashboard-background-thumbnail>No image selected</div><?php endif; ?>
                                 <input type="hidden" name="MAX_FILE_SIZE" value="5242880">
                                 <input type="hidden" name="image_position_x" value="<?= $dashboardBackgroundPositionX ?>" data-dashboard-position-x>
                                 <input type="hidden" name="image_position_y" value="<?= $dashboardBackgroundPositionY ?>" data-dashboard-position-y>
                                 <input type="hidden" name="image_zoom" value="<?= $dashboardBackgroundZoom ?>" data-dashboard-image-zoom-value>
                                 <input id="dashboard-background-image" type="file" name="background_image" accept="image/jpeg,image/png,image/webp,image/gif" data-dashboard-background-image>
-                                <button type="button" class="button-secondary dashboard-image-remove" data-dashboard-image-remove<?= $dashboardBackgroundImageUrl === '' ? ' hidden' : '' ?>>Remove image</button>
+                                <button type="button" class="button-secondary dashboard-image-remove" data-dashboard-image-remove<?= !$dashboardBackgroundHasCustomImage ? ' hidden' : '' ?>>Remove image</button>
                                 <fieldset class="dashboard-image-fit">
                                     <legend>Display</legend>
                                     <label><input type="radio" name="image_fit" value="cover"<?= $dashboardBackgroundFit === 'cover' ? ' checked' : '' ?> data-dashboard-image-fit> Fill</label>
@@ -919,7 +975,7 @@ if ($isLoggedIn) {
                             </div>
                         </section>
                         <section class="dashboard-copy-settings">
-                            <label for="dashboard-copy-source">Copy settings from</label>
+                            <label for="dashboard-copy-source">Copy settings into this area from</label>
                             <div>
                                 <select id="dashboard-copy-source" name="source_region">
                                     <option value="messages">Messages</option>
@@ -931,7 +987,7 @@ if ($isLoggedIn) {
                         </section>
                         <div class="dashboard-appearance-actions">
                             <button type="submit">Save</button>
-                            <button type="button" class="button-secondary" data-dashboard-reset-open>Reset</button>
+                            <button type="button" class="button-secondary" data-dashboard-reset-open><?= $dashboardAppearanceRegion === 'dashboard_header' ? 'Use default banner' : 'Reset wallpaper' ?></button>
                         </div>
                         <p class="dashboard-appearance-status<?= $dashboardAppearanceError !== '' ? ' is-error' : '' ?>" data-dashboard-appearance-status role="status"><?= htmlspecialchars($dashboardAppearanceError, ENT_QUOTES, 'UTF-8') ?></p>
                     </form>
@@ -944,7 +1000,7 @@ if ($isLoggedIn) {
         </div>
         <dialog class="messages-image-crop-dialog dashboard-image-crop-dialog" data-dashboard-crop-dialog>
             <div class="messages-image-crop-heading">
-                <h2>Frame dashboard background</h2>
+                <h2>Frame appearance image</h2>
                 <button type="button" data-dashboard-crop-cancel aria-label="Close dashboard background editor">&times;</button>
             </div>
             <div class="messages-image-crop-stage dashboard-image-crop-stage">
@@ -962,13 +1018,13 @@ if ($isLoggedIn) {
         </dialog>
         <dialog class="messages-reset-dialog" data-dashboard-reset-dialog>
             <div class="messages-reset-heading">
-                <h2>Reset dashboard appearance?</h2>
+                <h2><?= $dashboardAppearanceRegion === 'dashboard_header' ? 'Use the default name banner?' : 'Reset the dashboard wallpaper?' ?></h2>
                 <button type="button" data-dashboard-reset-cancel aria-label="Close reset confirmation">&times;</button>
             </div>
-            <p>Are you sure you want to reset your dashboard settings completely? Your settings will go into the void and never return.</p>
+            <p><?= $dashboardAppearanceRegion === 'dashboard_header' ? 'This will remove your custom name banner and restore the site default.' : 'This will restore the default dashboard wallpaper.' ?></p>
             <div class="messages-reset-actions">
                 <button type="button" class="button-secondary" data-dashboard-reset-cancel>Cancel</button>
-                <button type="button" data-dashboard-reset-confirm>Reset everything</button>
+                <button type="button" data-dashboard-reset-confirm><?= $dashboardAppearanceRegion === 'dashboard_header' ? 'Use default' : 'Reset wallpaper' ?></button>
             </div>
         </dialog>
         <details class="zoom-layout-warning" role="status" data-zoom-warning open>

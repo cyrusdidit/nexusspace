@@ -10,10 +10,10 @@ const SPOTIFY_SCOPES = 'streaming user-read-email user-read-private user-read-cu
 function spotifyConfig(): array
 {
     return [
-        'client_id' => trim((string) (getenv('SPOTIFY_CLIENT_ID') ?: '')),
-        'redirect_uri' => trim((string) (getenv('SPOTIFY_REDIRECT_URI') ?: '')),
-        'app_url' => rtrim(trim((string) (getenv('NEXUSSPACE_URL') ?: '')), '/'),
-        'app_key' => (string) (getenv('NEXUSSPACE_APP_KEY') ?: ''),
+        'client_id' => trim((string) (nexusspaceGetenv('SPOTIFY_CLIENT_ID') ?: '')),
+        'redirect_uri' => trim((string) (nexusspaceGetenv('SPOTIFY_REDIRECT_URI') ?: '')),
+        'app_url' => rtrim(trim((string) (nexusspaceGetenv('NEXUSSPACE_URL') ?: '')), '/'),
+        'app_key' => (string) (nexusspaceGetenv('NEXUSSPACE_APP_KEY') ?: ''),
     ];
 }
 

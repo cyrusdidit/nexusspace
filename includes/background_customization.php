@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/rate_limit.php';
 
-const USER_BACKGROUND_REGIONS = ['messages', 'profile_cover', 'profile_posts', 'dashboard_feed'];
+const USER_BACKGROUND_REGIONS = ['messages', 'profile_cover', 'profile_posts', 'dashboard_feed', 'dashboard_header'];
 const USER_BACKGROUND_IMAGE_FITS = ['cover', 'contain', 'tile'];
 const USER_BACKGROUND_DEFAULT_IMAGE = 'assets/images/y2k-sky-water.png';
 const USER_BACKGROUND_DEFAULTS = [
@@ -12,6 +12,7 @@ const USER_BACKGROUND_DEFAULTS = [
     'profile_cover' => '#238bc5',
     'profile_posts' => '#dff2ff',
     'dashboard_feed' => '#dff2ff',
+    'dashboard_header' => '#238bc5',
 ];
 
 function defaultUserBackgroundSettings(): array

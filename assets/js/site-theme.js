@@ -1,7 +1,8 @@
 (() => {
     'use strict';
 
-    const storageKey = 'nexusspace-site-theme-v1';
+    const accountId = document.documentElement.dataset.siteThemeUser || '';
+    const storageKey = accountId ? `nexusspace-site-theme-v1:user:${accountId}` : null;
     const themes = [
         { id: 'blue', name: 'Nexus blue', background: '#d7efff' },
         { id: 'pink', name: 'Rose pink', background: '#f9e3ec' },
@@ -11,6 +12,7 @@
     ];
 
     function readTheme() {
+        if (!storageKey) return 'blue';
         try {
             const value = localStorage.getItem(storageKey);
             return themes.some(theme => theme.id === value) ? value : 'blue';
@@ -22,7 +24,7 @@
     function applyTheme(themeId, persist = false) {
         const validTheme = themes.some(theme => theme.id === themeId) ? themeId : 'blue';
         document.documentElement.dataset.siteTheme = validTheme;
-        if (persist) {
+        if (persist && storageKey) {
             try { localStorage.setItem(storageKey, validTheme); } catch (_) { /* Keep this tab usable when storage is disabled. */ }
         }
         document.querySelectorAll('[data-site-theme-choice]').forEach(button => {
@@ -86,6 +88,6 @@
         addPickers();
     }
     window.addEventListener('storage', event => {
-        if (event.key === storageKey) applyTheme(readTheme());
+        if (storageKey && event.key === storageKey) applyTheme(readTheme());
     });
 })();

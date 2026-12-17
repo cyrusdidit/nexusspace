@@ -7,6 +7,80 @@ document.addEventListener('DOMContentLoaded', () => {
     const liveChannel = 'BroadcastChannel' in window ? new BroadcastChannel('nexusspace-posts') : null;
     if (!endpoint || !csrfToken) return;
     let postDeleteDialog = null;
+    const collapsedPostBodyHeight = 240;
+
+    const ensurePostBody = (card) => {
+        let body = card.querySelector('[data-post-body]');
+        if (body) return body;
+        const parts = [...card.children].filter((element) => element.matches('.post-title, [data-post-content], [data-post-media]'));
+        if (!parts.length) return null;
+        body = document.createElement('div');
+        body.className = 'post-body';
+        body.dataset.postBody = '';
+        parts[0].before(body);
+        parts.forEach((part) => body.append(part));
+        return body;
+    };
+    const updatePostCollapse = (card) => {
+        const body = ensurePostBody(card);
+        if (!body || body.querySelector('[data-post-content]')?.hidden) return;
+        let topToggle = card.querySelector('[data-post-collapse-toggle="top"]');
+        let bottomToggle = card.querySelector('[data-post-collapse-toggle="bottom"]');
+        const isLong = body.scrollHeight > collapsedPostBodyHeight + 4;
+        if (!isLong) {
+            card.classList.remove('has-collapsible-post', 'is-post-expanded');
+            topToggle?.remove();
+            bottomToggle?.remove();
+            return;
+        }
+        card.classList.add('has-collapsible-post');
+        if (!topToggle) {
+            topToggle = document.createElement('button');
+            topToggle.type = 'button';
+            topToggle.className = 'post-collapse-toggle';
+            topToggle.dataset.postCollapseToggle = 'top';
+            topToggle.textContent = '\u2304';
+            body.insertAdjacentElement('beforebegin', topToggle);
+        }
+        if (!bottomToggle) {
+            bottomToggle = document.createElement('button');
+            bottomToggle.type = 'button';
+            bottomToggle.className = 'post-collapse-toggle';
+            bottomToggle.dataset.postCollapseToggle = 'bottom';
+            bottomToggle.textContent = '\u2304';
+            body.insertAdjacentElement('afterend', bottomToggle);
+        }
+        const expanded = card.classList.contains('is-post-expanded');
+        for (const toggle of [topToggle, bottomToggle]) {
+            toggle.textContent = expanded ? '\u2303' : '\u2304';
+            toggle.setAttribute('aria-label', expanded ? 'Collapse post' : 'Expand post');
+            toggle.setAttribute('aria-expanded', String(expanded));
+            toggle.title = expanded ? 'Collapse post' : 'Expand post';
+        }
+    };
+    const updateAllPostCollapse = () => {
+        document.querySelectorAll('[data-post-card]').forEach(updatePostCollapse);
+    };
+    updateAllPostCollapse();
+    window.addEventListener('resize', updateAllPostCollapse);
+    document.addEventListener('load', (event) => {
+        if (event.target.matches?.('[data-post-media] img, [data-post-media] video')) {
+            const card = event.target.closest('[data-post-card]');
+            if (card) updatePostCollapse(card);
+        }
+    }, true);
+    const postListForTextCollapse = document.querySelector('[data-post-list]');
+    if (postListForTextCollapse && 'MutationObserver' in window) {
+        let postTextUpdateScheduled = false;
+        new MutationObserver(() => {
+            if (postTextUpdateScheduled) return;
+            postTextUpdateScheduled = true;
+            window.requestAnimationFrame(() => {
+                postTextUpdateScheduled = false;
+                updateAllPostCollapse();
+            });
+        }).observe(postListForTextCollapse, { childList: true, characterData: true, subtree: true });
+    }
 
     const confirmPostDeletion = (card) => new Promise((resolve) => {
         if (!postDeleteDialog) {
@@ -250,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const next = template.content.firstElementChild;
         if (!next) return;
         if (current) current.replaceWith(next);
-        else card.querySelector('[data-post-content]')?.insertAdjacentElement('afterend', next);
+        else (card.querySelector('[data-post-body]') || card.querySelector('[data-post-content]'))?.append(next);
     };
     const updateTitle = (card, title) => {
         const value = String(title || '');
@@ -269,7 +343,9 @@ document.addEventListener('DOMContentLoaded', () => {
         heading.dataset.profileStyle = 'post.title';
         heading.dataset.postTitle = '';
         heading.textContent = value;
-        card.querySelector('.post-header')?.insertAdjacentElement('afterend', heading);
+        const body = ensurePostBody(card);
+        if (body) body.prepend(heading);
+        else card.querySelector('.post-header')?.insertAdjacentElement('afterend', heading);
     };
     const updatePinState = (card, data) => {
         if (typeof data.pinned !== 'boolean') return;
@@ -302,6 +378,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const button = event.target.closest('button');
         const card = button?.closest('[data-post-card]');
         if (!button || !card) return;
+        if (button.matches('[data-post-collapse-toggle]')) {
+            card.classList.toggle('is-post-expanded');
+            updatePostCollapse(card);
+            return;
+        }
         if (button.matches('[data-post-pin-toggle]')) {
             button.disabled = true;
             try {
@@ -365,6 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const title = card.querySelector('[data-post-title]');
             if (title) title.hidden = false;
             card.querySelector('[data-post-content]').hidden = false;
+            updatePostCollapse(card);
             announcePostAction('');
             return;
         }
@@ -460,6 +542,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const audience = card.querySelector('[data-post-visibility-label]');
                 if (audience) audience.textContent = data.visibility === 'public' ? 'Public' : 'Friends Only';
                 content.hidden = false;
+                updatePostCollapse(card);
                 form.hidden = true;
                 card.classList.remove('is-editing');
                 announcePostAction('');

@@ -156,6 +156,7 @@ $backgroundRegionLabels = [
     'profile_cover' => 'Profile cover',
     'profile_posts' => 'Profile wallpaper',
     'dashboard_feed' => 'Dashboard',
+    'dashboard_header' => 'Dashboard name banner',
 ];
 $wallpaperCopySources = array_diff_key($backgroundRegionLabels, ['profile_posts' => true]);
 $coverCopySources = array_diff_key($backgroundRegionLabels, ['profile_cover' => true]);
@@ -891,7 +892,7 @@ if ($isOwnProfile) {
 }
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en"<?= $currentUserId > 0 ? ' data-site-theme-user="' . $currentUserId . '"' : '' ?>>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1090,7 +1091,7 @@ if ($isOwnProfile) {
             <p class="error-box" role="alert"><?= htmlspecialchars($friendError, ENT_QUOTES, 'UTF-8') ?></p>
         <?php endif; ?>
         <?php $profileControlsFragment = ob_get_clean(); ob_start(); ?>
-        <section class="profile-posts" data-profile-style="layout.content" aria-labelledby="profile-posts-heading" style="background-color: <?= htmlspecialchars($profilePostsBackgroundColor, ENT_QUOTES, 'UTF-8') ?>" data-profile-wallpaper>
+        <section class="profile-posts" data-profile-style="layout.content" aria-labelledby="profile-posts-heading" style="background-color: <?= $profilePostsBackgroundType === 'image' ? 'transparent' : htmlspecialchars($profilePostsBackgroundColor, ENT_QUOTES, 'UTF-8') ?>" data-profile-wallpaper>
             <span class="profile-wallpaper-surface" data-profile-style="content.wallpaper" data-profile-wallpaper-surface<?= $profilePostsBackgroundType === 'image' ? '' : ' hidden' ?> style="filter: blur(<?= $profilePostsBackgroundBlur ?>px)<?php if ($profilePostsBackgroundType === 'image' && $profilePostsBackgroundFit === 'tile'): ?>; background-image: <?= $profilePostsBackgroundImageCss ?><?php endif; ?>">
                 <img src="<?= htmlspecialchars($profilePostsBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" alt="" data-profile-style="content.wallpaper-image" data-profile-wallpaper-preview style="object-fit: <?= $profilePostsBackgroundFit === 'contain' ? 'contain' : 'cover' ?>; object-position: <?= $profilePostsBackgroundPositionX ?>% <?= $profilePostsBackgroundPositionY ?>%; transform: scale(<?= $profilePostsBackgroundZoom ?>); transform-origin: <?= $profilePostsBackgroundPositionX ?>% <?= $profilePostsBackgroundPositionY ?>%"<?= $profilePostsBackgroundType !== 'image' || $profilePostsBackgroundFit === 'tile' ? ' hidden' : '' ?>>
             </span>

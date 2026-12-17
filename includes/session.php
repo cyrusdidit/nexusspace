@@ -14,7 +14,7 @@ function nexusspaceSessionCookieIsSecure(): bool
     if (!nexusspaceIsDevelopment()) return true;
 
     $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-        || filter_var(getenv('NEXUSSPACE_FORCE_SECURE_COOKIE') ?: '0', FILTER_VALIDATE_BOOLEAN);
+        || filter_var(nexusspaceGetenv('NEXUSSPACE_FORCE_SECURE_COOKIE') ?: '0', FILTER_VALIDATE_BOOLEAN);
     return $https;
 }
 

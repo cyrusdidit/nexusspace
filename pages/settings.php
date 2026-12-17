@@ -186,7 +186,7 @@ $steamNotices = [
 $steamNotice = $steamNotices[$_GET['steam'] ?? ''] ?? '';
 ?>
 <!doctype html>
-<html lang="en">
+<html lang="en" data-site-theme-user="<?= $currentUserId ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
