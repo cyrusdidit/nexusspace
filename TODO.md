@@ -19,6 +19,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 2. Account connections
 
+- [ ] FIX STEAM: Resolve the OpenID login redirect returning Steam's Access Denied page, then verify the callback with an interactive Steam account.
 - [x] Verify local Spotify and Steam connect/reconnect initiation, CSRF/session binding, account-scoped disconnect, and shared Steam IDs across NexusSpace accounts (`tests/message_status_visibility_http_test.php`). Fixed OAuth-request cleanup to compare expiry timestamps in UTC; local MySQL runs in Riga time while PHP stores these expiries in UTC.
 - [ ] Complete Spotify provider callback/reconnect, token refresh, live activity, song search, and actual browser playback checks. These require an interactive Spotify account and a browser; the local HTTP test only verifies safe OAuth initiation, and the playback JS test could not run because Node.js is unavailable in this environment.
 - [ ] Complete Steam provider callback/reconnect and live game-activity checks with an interactive Steam account. Local shared-ID storage and account-scoped disconnect are verified; live provider activity is not.

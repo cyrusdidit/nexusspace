@@ -134,6 +134,9 @@ if (spotifyActivityEndpoint) {
     const currentMusicText = currentMusic?.querySelector('p');
     const currentMusicImage = currentMusic?.querySelector('[data-current-music-image]');
     let spotifyRefreshInFlight = false;
+    let lastSpotifySuccessAt = Date.now();
+    let spotifyRetryAfter = 0;
+    const spotifyActivityStaleAfterMilliseconds = 60 * 1000;
 
     const hideCurrentMusic = () => {
         if (!currentMusic || !currentMusicText) return;
@@ -146,15 +149,23 @@ if (spotifyActivityEndpoint) {
     };
 
     const refreshSpotifyActivity = async () => {
-        if (spotifyRefreshInFlight) return;
+        if (document.hidden || spotifyRefreshInFlight || Date.now() < spotifyRetryAfter) return;
         spotifyRefreshInFlight = true;
         try {
             const response = await fetch(spotifyActivityEndpoint, {
                 credentials: 'same-origin',
                 cache: 'no-store',
             });
+            if (!response.ok) {
+                const retryAfterSeconds = Number(response.headers.get('Retry-After'));
+                if (response.status === 429 && Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) {
+                    spotifyRetryAfter = Date.now() + retryAfterSeconds * 1000;
+                }
+                if (Date.now() - lastSpotifySuccessAt >= spotifyActivityStaleAfterMilliseconds) hideCurrentMusic();
+                return;
+            }
             const data = await response.json();
-            if (!response.ok) return;
+            lastSpotifySuccessAt = Date.now();
             document.dispatchEvent(new CustomEvent('nexusspace:spotify-activity-updated'));
             if (!data.active || !data.name) {
                 hideCurrentMusic();
@@ -174,7 +185,7 @@ if (spotifyActivityEndpoint) {
                 currentMusic.hidden = false;
             }
         } catch (error) {
-            // Keep the last known track during a temporary connection failure.
+            if (Date.now() - lastSpotifySuccessAt >= spotifyActivityStaleAfterMilliseconds) hideCurrentMusic();
         } finally {
             spotifyRefreshInFlight = false;
         }

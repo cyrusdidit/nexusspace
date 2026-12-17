@@ -629,7 +629,7 @@ if ($isLoggedIn) {
         $currentGameElapsed = max(0, time() - (strtotime((string) $currentGame['current_game_started_at']) ?: time()));
     }
 
-    $statement = mysqli_prepare($conn, 'SELECT current_item_name, current_artist_name, current_image_url FROM spotify_connections WHERE user_id = ? AND is_playing = 1 AND current_item_name IS NOT NULL LIMIT 1');
+    $statement = mysqli_prepare($conn, 'SELECT current_item_name, current_artist_name, current_image_url FROM spotify_connections WHERE user_id = ? AND is_playing = 1 AND current_item_name IS NOT NULL AND playback_updated_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND) LIMIT 1');
     mysqli_stmt_bind_param($statement, 'i', $userId);
     mysqli_stmt_execute($statement);
     $currentMusic = mysqli_fetch_assoc(mysqli_stmt_get_result($statement)) ?: null;

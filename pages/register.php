@@ -98,10 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
 </head>
-<body>
-    <main class="card">
+<body class="login-page register-page">
+    <main class="card login-card">
         <h1>Join NexusSpace</h1>
-        <p>Create your profile and claim your corner of the internet.</p>
+        <p class="login-intro">Create your profile and claim your corner of the internet.</p>
 
         <?php if ($errors): ?>
             <div class="error-box" role="alert">
@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         <?php endif; ?>
 
-        <form method="post" novalidate>
+        <form class="login-form" method="post" novalidate>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
             <label for="username">Username</label>
             <input id="username" name="username" type="text" value="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>" minlength="3" maxlength="35" autocomplete="username" required>
@@ -128,10 +128,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label for="confirm_password">Confirm password</label>
             <input id="confirm_password" name="confirm_password" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
 
-            <button type="submit">Create account</button>
+            <div class="login-submit-actions">
+                <button type="submit">Create account</button>
+            </div>
         </form>
 
-        <p><a href="../index.php">Back to home</a></p>
+        <nav class="login-link-actions" aria-label="Page navigation">
+            <a class="button button-secondary" href="../index.php">← Back to home</a>
+        </nav>
     </main>
 </body>
 </html>

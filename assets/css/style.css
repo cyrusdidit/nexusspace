@@ -1809,13 +1809,13 @@ main.public-landing { display: grid; grid-template-columns: minmax(0, 1.25fr) mi
 .public-feed-heading { margin: 0 0 16px; padding: 4px 2px; }
 .public-feed-heading h2 { margin: 0; color: var(--theme-text, #163b5c); font-size: 26px; }
 .public-feed-heading > p:last-child { margin: 7px 0 0; color: var(--theme-muted, #496b82); font-size: 13px; }
-.public-post-list { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 14px; }
-.public-post-list .post-card { min-width: 0; height: 100%; margin: 0; padding: 14px; border-radius: 8px; box-shadow: 0 3px 12px rgb(39 123 168 / 10%); }
+.public-post-list { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
+.public-post-list .post-card { min-width: 0; height: auto; align-self: start; margin: 0; padding: 14px; border-radius: 8px; box-shadow: 0 3px 12px rgb(39 123 168 / 10%); }
 .public-post-more { margin-top: -6px; }
-@keyframes public-post-expand { from { max-height: 0; } to { max-height: 1200px; } }
 .public-post-more[open] { display: flex; flex-direction: column; }
 .public-post-more[open] summary { order: 2; }
-.public-post-more[open] > p { order: 1; overflow: hidden; animation: public-post-expand 420ms ease-out; }
+.public-post-more[open] > p { order: 1; overflow: hidden; margin: 10px 0 8px; }
+.public-post-list .post-card:not(:has(> .post-title)) .public-post-more[open] > p { margin-top: 18px; }
 .public-post-more summary { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 25px; height: 25px; border: 1px solid var(--theme-border-strong, #79b9dd); border-radius: 6px; background: linear-gradient(180deg, var(--theme-accent-light, #55b5e5), var(--theme-accent-strong, #176fa1)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), 0 1px 3px rgb(22 59 92 / 20%); color: #fff; cursor: pointer; list-style: none; text-decoration: none; }
 .public-post-more summary::before { width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; content: ''; transform: translateY(-2px) rotate(45deg); transition: transform 140ms ease; }
 .public-post-more summary:hover { filter: brightness(1.08); }
@@ -1825,9 +1825,7 @@ main.public-landing { display: grid; grid-template-columns: minmax(0, 1.25fr) mi
 .public-post-more[open] .public-post-more-label { display: none; }
 .public-post-more[open] .public-post-less-label { display: inline; }
 .public-post-more[open] summary::before { transform: translateY(2px) rotate(225deg); }
-.public-post-more[open] > p { margin: 0 0 8px; }
 .public-post-list .post-card:has(> .public-post-more[open]) > .public-post-preview { display: none; }
-@media (prefers-reduced-motion: reduce) { .public-post-more[open] > p { animation: none; } }
 .post-moderation-main { width: min(900px, calc(100% - 32px)); margin: 24px auto; color: var(--theme-text, #163b5c); }
 .post-moderation-main > header { display: flex; align-items: baseline; gap: 16px; padding: 14px 18px; background: #e8f6ff; border: 1px solid var(--theme-border, #9dcce8); border-radius: 8px; }
 .post-moderation-main > header h1 { margin: 0; font-size: 22px; }
@@ -1869,6 +1867,8 @@ body.login-page .login-submit-actions button { min-height: 42px; margin: 0; }
 body.login-page .login-submit-actions .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; margin: 0; padding: 9px 16px; border: 1px solid var(--theme-border-strong, #79b9dd); border-radius: 8px; box-shadow: inset 0 1px 0 rgb(255 255 255 / 58%), 0 2px 5px rgb(22 59 92 / 13%); font-weight: 700; }
 body.login-page .login-submit-actions .button-secondary { background: linear-gradient(180deg, var(--theme-surface, #f6fcff), var(--theme-soft, #b9e3f8)); color: var(--theme-accent-strong, #176fa1); }
 body.login-page .login-submit-actions .button-secondary:hover { background: var(--theme-soft, #b9e3f8); }
+body.register-page .login-submit-actions button,
+body.register-page .login-link-actions .button { box-sizing: border-box; width: 164px; min-width: 164px; height: 42px; min-height: 42px; }
 @media (max-width: 420px) { body.login-page .login-link-actions .button { width: auto; } }
 
 /* Account-wide theme palettes. Custom wallpaper colors and images remain user-controlled. */
