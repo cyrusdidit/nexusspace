@@ -779,6 +779,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     appearanceToastClose?.addEventListener('click', hideToast);
 
+    const friendPinMessages = {
+        updated: 'Dashboard friend pins updated.',
+        limit: 'You can pin up to 3 friends. Unpin one before adding another.',
+        error: 'Could not update dashboard friend pins. Please try again.',
+    };
+    const dashboardUrl = new URL(window.location.href);
+    const friendPinResult = dashboardUrl.searchParams.get('friend_pin');
+    if (friendPinResult && friendPinMessages[friendPinResult]) {
+        showToast(friendPinMessages[friendPinResult]);
+        dashboardUrl.searchParams.delete('friend_pin');
+        window.history.replaceState({}, '', `${dashboardUrl.pathname}${dashboardUrl.search}${dashboardUrl.hash}`);
+    }
+
     if (appearanceToggle && appearancePanel) {
         const setAppearanceOpen = (open) => {
             appearancePanel.hidden = !open;

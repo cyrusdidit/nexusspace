@@ -1084,7 +1084,7 @@ if ($isOwnProfile) {
             </form>
             <a class="profile-icon-button" data-profile-style="sidebar-nav.settings-control" href="settings.php" aria-label="Settings" title="Settings">&#9881;</a>
             <?php if ($isOwnProfile): ?><button class="profile-icon-button" data-profile-style="sidebar-nav.appearance-control" type="button" aria-label="Profile appearance" title="Profile appearance" aria-controls="profile-appearance-panel" aria-expanded="false" data-profile-appearance-toggle>&#9998;</button><?php endif; ?>
-            <a class="profile-icon-button" data-profile-style="sidebar-nav.back-control" href="../index.php" aria-label="Back to previous page" title="Back" data-history-back>&#8592;</a>
+            <a class="profile-icon-button" data-profile-style="sidebar-nav.back-control" href="../index.php" aria-label="Back to dashboard" title="Back to dashboard">&#8592;</a>
         </nav>
         <?php if ($friendError !== ''): ?>
             <p class="error-box" role="alert"><?= htmlspecialchars($friendError, ENT_QUOTES, 'UTF-8') ?></p>

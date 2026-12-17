@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 let type = 'comment';
                 if (form?.matches('[data-comment-reply-form]')) type = 'reply';
                 if (form?.matches('[data-comment-edit-form]')) type = 'edit';
-                if (textarea.value === '' && document.activeElement !== textarea && (type === 'comment' || form?.hidden)) return;
+                if (textarea.value === '' && document.activeElement !== textarea && form?.hidden) return;
                 drafts.push({
                     type,
                     commentId: comment?.dataset.commentId || '',
@@ -194,9 +194,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!textarea) return;
             textarea.value = draft.value;
             updateCommentCharacterCount(textarea);
-            if (draft.open && draft.type !== 'comment') {
+            if (draft.open) {
                 textarea.form.hidden = false;
-                if (draft.type === 'edit') {
+                if (draft.type === 'comment') {
+                    const launch = card.querySelector('[data-comment-compose-open]');
+                    if (launch) launch.hidden = true;
+                } else if (draft.type === 'edit') {
                     const comment = textarea.closest('[data-comment-id]');
                     comment.querySelector('[data-comment-content]').hidden = true;
                     comment.querySelector('.post-comment-actions').hidden = true;
@@ -208,6 +211,32 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     };
+    const measureCommentsViewport = (comments) => {
+        const items = [...comments.querySelectorAll('.post-comment')];
+        comments.scrollTop = 0;
+        if (items.length <= 5) {
+            comments.style.maxHeight = '';
+            comments.classList.remove('is-scrollable');
+            return;
+        }
+        const fifthBottom = items[4].getBoundingClientRect().bottom;
+        const listTop = comments.getBoundingClientRect().top;
+        comments.style.maxHeight = `${Math.ceil(fifthBottom - listTop)}px`;
+        comments.classList.add('is-scrollable');
+    };
+    const setCommentsOpen = (card, open) => {
+        const comments = card.querySelector('[data-post-comments]');
+        const toggle = card.querySelector('[data-comments-toggle]');
+        if (!comments || !toggle) return;
+        comments.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        const label = toggle.querySelector('[data-comments-toggle-label]');
+        if (label) label.textContent = open ? 'Hide comments' : 'View comments';
+        if (open) window.requestAnimationFrame(() => measureCommentsViewport(comments));
+    };
+    window.addEventListener('resize', () => {
+        document.querySelectorAll('[data-post-comments]:not([hidden])').forEach(measureCommentsViewport);
+    });
     const updateMedia = (card, data) => {
         if (!Object.prototype.hasOwnProperty.call(data, 'mediaHtml')) return;
         const current = card.querySelector('[data-post-media]');
@@ -293,7 +322,31 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             return;
         }
-        if (button.matches('[data-comment-focus]')) { card.querySelector('[data-post-comment-form] textarea')?.focus(); return; }
+        if (button.matches('[data-comments-toggle]')) {
+            setCommentsOpen(card, button.getAttribute('aria-expanded') !== 'true');
+            return;
+        }
+        if (button.matches('[data-comment-compose-open]')) {
+            button.hidden = true;
+            const form = card.querySelector('[data-post-comment-form]');
+            if (form) {
+                form.hidden = false;
+                form.querySelector('textarea')?.focus();
+            }
+            return;
+        }
+        if (button.matches('[data-comment-compose-cancel]')) {
+            const form = button.closest('[data-post-comment-form]');
+            if (form) {
+                form.reset();
+                const textarea = form.querySelector('textarea');
+                if (textarea) updateCommentCharacterCount(textarea);
+                form.hidden = true;
+                const launch = card.querySelector('[data-comment-compose-open]');
+                if (launch) launch.hidden = false;
+            }
+            return;
+        }
         if (button.matches('[data-post-edit]')) {
             if (document.body.dataset.postActionActive) return;
             announcePostAction('edit', card);
@@ -413,6 +466,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!card.querySelector('[data-post-edited]')) card.querySelector('.post-meta').insertAdjacentHTML('beforeend', ' &middot; <span data-post-edited>Edited</span>');
             }
             updateInteractions(card, data);
+            if (action === 'add_comment' && !values.parent_id) setCommentsOpen(card, true);
             liveChannel?.postMessage({ postId: card.dataset.postId });
         } catch (error) { if (submit) submit.disabled = false; showError(card, error); }
     });

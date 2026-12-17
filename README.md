@@ -35,3 +35,5 @@ Schedule `php scripts/purge-admin-removed-posts.php` to run daily from the proje
 ## Development data
 
 The SQL files named `dev_seed_*` and `dev_remove_*` create and remove temporary dashboard-pin test friends. Use them only against a local development database, and run the matching removal script when finished.
+
+For screenshot content, set `NEXUSSPACE_ENV=development` in the local `.env`, then run `php scripts/seed-screenshot-demo.php <your-username>` from the project root. It adds eight non-login demo friends, public posts, and comments to the local `nexusspace` database. It is safe to rerun: existing demo accounts and matching posts are reused. The script refuses non-development environments and databases that are not local `nexusspace`.

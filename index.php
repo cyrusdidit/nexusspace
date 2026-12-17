@@ -31,6 +31,25 @@ function postAvatarPath(?string $path): string
     return htmlspecialchars(safeLocalAvatarPath($path), ENT_QUOTES, 'UTF-8');
 }
 
+function profilePreviewBannerStyle(array $user): string
+{
+    $color = preg_match('/^#[0-9a-f]{6}$/i', $user['profile_cover_color'] ?? '') ? strtolower($user['profile_cover_color']) : '#238bc5';
+    return ' style="--preview-banner-color: ' . $color . '"';
+}
+
+function profilePreviewBannerImage(array $user): string
+{
+    $type = $user['profile_cover_type'] ?? 'image';
+    $path = $user['profile_cover_image_path'] ?? USER_BACKGROUND_DEFAULT_IMAGE;
+    if ($type !== 'image' || !is_string($path) || !($path === USER_BACKGROUND_DEFAULT_IMAGE || preg_match('~^uploads/backgrounds/[a-z0-9._-]+$~i', $path))) return '';
+    $fit = in_array($user['profile_cover_image_fit'] ?? 'cover', USER_BACKGROUND_IMAGE_FITS, true) ? $user['profile_cover_image_fit'] : 'cover';
+    $x = min(100, max(0, (float) ($user['profile_cover_image_position_x'] ?? 50)));
+    $y = min(100, max(0, (float) ($user['profile_cover_image_position_y'] ?? 50)));
+    $zoom = min(3, max(1, (float) ($user['profile_cover_image_zoom'] ?? 1)));
+    $blur = min(20, max(0, (int) ($user['profile_cover_image_blur'] ?? 0)));
+    return '<img src="' . htmlspecialchars(safeLocalAvatarPath($path), ENT_QUOTES, 'UTF-8') . '" alt="" style="object-fit: ' . $fit . '; object-position: ' . $x . '% ' . $y . '%; transform: scale(' . $zoom . '); filter: blur(' . $blur . 'px)">';
+}
+
 function detectedDurationLabel(int $seconds): string
 {
     $seconds = max(0, $seconds);
@@ -51,7 +70,7 @@ function renderPostAuthor(array $post): void
             <span><?= $name ?></span>
         </a>
         <aside class="profile-preview" data-profile-preview-panel hidden aria-label="<?= $name ?> profile preview" style="--preview-background: <?= $background ?>; --preview-color: <?= $color ?>">
-            <div class="profile-preview-banner"></div>
+            <div class="profile-preview-banner"<?= profilePreviewBannerStyle($post) ?>><?= profilePreviewBannerImage($post) ?></div>
             <div class="profile-preview-body">
                 <span class="post-avatar profile-preview-avatar" aria-hidden="true"><span><?= $initial ?></span><?php if ($avatar): ?><img src="<?= $avatar ?>" alt="" loading="lazy"><?php endif; ?></span>
                 <a class="profile-preview-name" href="pages/profile.php?id=<?= (int) $post['user_id'] ?>"><?= $name ?></a>
@@ -551,7 +570,7 @@ if ($isLoggedIn) {
     if (isset($submittedColor) && preg_match('/^#[0-9a-f]{6}$/', $submittedColor)) {
         $dashboardBackgroundColor = $submittedColor;
     }
-    $feedStatement = mysqli_prepare($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.visibility, p.created_at, p.edited_at, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date FROM posts p JOIN users u ON u.id = p.user_id WHERE p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) ORDER BY p.created_at DESC, p.id DESC LIMIT 51");
+    $feedStatement = mysqli_prepare($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.visibility, p.created_at, p.edited_at, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date, (SELECT ub.background_type FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_type, (SELECT ub.color_value FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_color, (SELECT ub.image_path FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_path, (SELECT ub.image_fit FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_fit, (SELECT ub.image_position_x FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_x, (SELECT ub.image_position_y FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_y, (SELECT ub.image_zoom FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_zoom, (SELECT ub.image_blur FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_blur FROM posts p JOIN users u ON u.id = p.user_id WHERE p.admin_removed_at IS NULL AND (p.visibility = 'public' OR p.user_id = ? OR EXISTS (SELECT 1 FROM friends f WHERE f.user_id = ? AND f.friend_id = p.user_id AND EXISTS (SELECT 1 FROM friends reciprocal WHERE reciprocal.user_id = p.user_id AND reciprocal.friend_id = ?))) AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = p.user_id) OR (b.blocker_id = p.user_id AND b.blocked_id = ?)) ORDER BY p.created_at DESC, p.id DESC LIMIT 51");
     mysqli_stmt_bind_param($feedStatement, 'iiiii', $userId, $userId, $userId, $userId, $userId);
     mysqli_stmt_execute($feedStatement);
     $posts = mysqli_fetch_all(mysqli_stmt_get_result($feedStatement), MYSQLI_ASSOC);
@@ -569,7 +588,7 @@ if ($isLoggedIn) {
     if ($hasMorePosts) array_pop($posts);
     attachPostMedia($posts, loadPostMedia($conn, array_column($posts, 'id')));
     $postInteractions = loadPostInteractions($conn, array_column($posts, 'id'), $userId);
-    $topStatement = mysqli_prepare($conn, "SELECT u.id, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date, f.dashboard_pinned_at, f.top_eight_position, GREATEST(COALESCE((SELECT MAX(m.created_at) FROM messages m WHERE ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL), '1000-01-01 00:00:00'), COALESCE((SELECT MAX(pc.created_at) FROM post_comments pc JOIN posts p ON p.id = pc.post_id WHERE pc.deleted_at IS NULL AND ((p.user_id = ? AND pc.user_id = u.id) OR (p.user_id = u.id AND pc.user_id = ?))), '1000-01-01 00:00:00')) AS latest_interaction_at FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) ORDER BY f.dashboard_pinned_at IS NULL, f.dashboard_pinned_at, latest_interaction_at = '1000-01-01 00:00:00', latest_interaction_at DESC, CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN 0 ELSE 1 END, f.top_eight_position, u.username, u.id");
+    $topStatement = mysqli_prepare($conn, "SELECT u.id, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date, (SELECT ub.background_type FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_type, (SELECT ub.color_value FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_color, (SELECT ub.image_path FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_path, (SELECT ub.image_fit FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_fit, (SELECT ub.image_position_x FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_x, (SELECT ub.image_position_y FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_y, (SELECT ub.image_zoom FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_zoom, (SELECT ub.image_blur FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_blur, f.dashboard_pinned_at, f.top_eight_position, GREATEST(COALESCE((SELECT MAX(m.created_at) FROM messages m WHERE ((m.sender_id = ? AND m.receiver_id = u.id) OR (m.receiver_id = ? AND m.sender_id = u.id)) AND m.deleted_at IS NULL), '1000-01-01 00:00:00'), COALESCE((SELECT MAX(pc.created_at) FROM post_comments pc JOIN posts p ON p.id = pc.post_id WHERE pc.deleted_at IS NULL AND ((p.user_id = ? AND pc.user_id = u.id) OR (p.user_id = u.id AND pc.user_id = ?))), '1000-01-01 00:00:00')) AS latest_interaction_at FROM friends f JOIN users u ON u.id = f.friend_id WHERE f.user_id = ? AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?)) ORDER BY f.dashboard_pinned_at IS NULL, f.dashboard_pinned_at, latest_interaction_at = '1000-01-01 00:00:00', latest_interaction_at DESC, CASE WHEN f.top_eight_position BETWEEN 1 AND 8 THEN 0 ELSE 1 END, f.top_eight_position, u.username, u.id");
     mysqli_stmt_bind_param($topStatement, 'iiiiiii', $userId, $userId, $userId, $userId, $userId, $userId, $userId);
     mysqli_stmt_execute($topStatement);
     $topFriends = mysqli_fetch_all(mysqli_stmt_get_result($topStatement), MYSQLI_ASSOC);
@@ -637,7 +656,7 @@ if ($isLoggedIn) {
         }
     }
 } else {
-    $publicResult = mysqli_query($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.created_at, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date FROM posts p JOIN users u ON u.id = p.user_id WHERE p.visibility = 'public' AND p.admin_removed_at IS NULL ORDER BY p.created_at DESC, p.id DESC LIMIT 50");
+    $publicResult = mysqli_query($conn, "SELECT p.id, p.user_id, p.title, p.content, p.media_path, p.media_type, p.created_at, u.username, u.avatar_path, u.bio, u.profile_background_color, u.profile_text_color, u.registration_date, (SELECT ub.background_type FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_type, (SELECT ub.color_value FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_color, (SELECT ub.image_path FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_path, (SELECT ub.image_fit FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_fit, (SELECT ub.image_position_x FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_x, (SELECT ub.image_position_y FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_position_y, (SELECT ub.image_zoom FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_zoom, (SELECT ub.image_blur FROM user_backgrounds ub WHERE ub.user_id = u.id AND ub.region = 'profile_cover' LIMIT 1) AS profile_cover_image_blur FROM posts p JOIN users u ON u.id = p.user_id WHERE p.visibility = 'public' AND p.admin_removed_at IS NULL ORDER BY p.created_at DESC, p.id DESC LIMIT 50");
     $posts = mysqli_fetch_all($publicResult, MYSQLI_ASSOC);
     attachPostMedia($posts, loadPostMedia($conn, array_column($posts, 'id')));
 }
@@ -720,7 +739,6 @@ if ($isLoggedIn) {
                     <div class="panel-heading">
                         <a class="friends-link" id="friends-heading" href="pages/messages.php">Friends <span class="friends-unread-total" data-unread-total hidden></span></a>
                     </div>
-                    <?php if (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'limit'): ?><p class="dashboard-friend-pin-notice" role="status">You can pin up to 3 friends. Unpin one before adding another.</p><?php elseif (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'updated'): ?><p class="dashboard-friend-pin-notice" role="status">Dashboard friend pins updated.</p><?php elseif (isset($_GET['friend_pin']) && $_GET['friend_pin'] === 'error'): ?><p class="dashboard-friend-pin-notice" role="status">Could not update dashboard friend pins. Please try again.</p><?php endif; ?>
                     <ul class="friends-list">
                         <?php foreach ($topFriends as $friend): ?>
                             <?php
@@ -736,7 +754,7 @@ if ($isLoggedIn) {
                                     <div class="dashboard-friend-preview" data-profile-preview data-profile-preview-delay="1000" data-profile-preview-placement="right">
                                         <a class="dashboard-friend-name" data-top-friend-chat="<?= (int) $friend['id'] ?>" href="index.php?chat=<?= (int) $friend['id'] ?>"><?= $friendName ?></a>
                                         <aside class="profile-preview" data-profile-preview-panel hidden aria-label="<?= $friendName ?> profile preview" style="--preview-background: <?= htmlspecialchars($friendPreviewBackground, ENT_QUOTES, 'UTF-8') ?>; --preview-color: <?= htmlspecialchars($friendPreviewColor, ENT_QUOTES, 'UTF-8') ?>">
-                                            <div class="profile-preview-banner"></div>
+                                            <div class="profile-preview-banner"<?= profilePreviewBannerStyle($friend) ?>><?= profilePreviewBannerImage($friend) ?></div>
                                             <div class="profile-preview-body">
                                                 <span class="post-avatar profile-preview-avatar" aria-hidden="true"><span><?= $friendInitial ?></span><?php if ($friendAvatar !== ''): ?><img src="<?= $friendAvatar ?>" alt="" loading="lazy"><?php endif; ?></span>
                                                 <a class="profile-preview-name" href="pages/profile.php?id=<?= (int) $friend['id'] ?>"><?= $friendName ?></a>
@@ -988,7 +1006,7 @@ if ($isLoggedIn) {
                             <?php if (mb_strlen($publicPostContent, 'UTF-8') > 100): ?>
                                 <p class="post-content public-post-preview"><?= htmlspecialchars(mb_substr($publicPostContent, 0, 100, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>&hellip;</p>
                                 <details class="public-post-more">
-                                    <summary><span class="public-post-more-label">Read more</span><span class="public-post-less-label">Show less</span></summary>
+                                    <summary><span class="public-post-more-label sr-only">Read more</span><span class="public-post-less-label sr-only">Show less</span></summary>
                                     <p class="post-content"><?= htmlspecialchars($publicPostContent, ENT_QUOTES, 'UTF-8') ?></p>
                                 </details>
                             <?php else: ?>

@@ -118,15 +118,17 @@ function renderPostInteractions(array $post, array $interaction, int $viewerId, 
     <div class="post-interactions" data-profile-style="post.interactions" data-post-interactions data-post-version="<?= $version ?>">
         <?php if ($ownerId === $viewerId): ?><div class="post-owner-actions" data-profile-style="post.owner-actions"><?php if ($allowPostPin): $isPinned = !empty($post['pinned_at']); $pinLimitReached = !$isPinned && (int) ($post['pinned_post_count'] ?? 0) >= 3; ?><button type="button" data-post-pin-toggle aria-pressed="<?= $isPinned ? 'true' : 'false' ?>"<?= $pinLimitReached ? ' disabled title="You can pin up to three posts."' : '' ?>><?= $isPinned ? 'Unpin' : 'Pin' ?></button><?php endif; ?><button type="button" data-profile-style="post.edit-control" data-post-edit>Edit</button><button type="button" data-profile-style="post.delete-control" data-post-delete>Delete</button></div><?php endif; ?>
         <div class="post-action-bar" data-profile-style="post.action-bar">
-            <button type="button" data-profile-style="post.comment-control" data-comment-focus>Comment <span><?= $commentCount ?></span></button>
+            <?php if ($commentCount > 0): ?><button type="button" data-profile-style="post.comment-control" data-comments-toggle aria-expanded="false" aria-controls="post-comments-<?= $postId ?>"><span data-comments-toggle-label>View comments</span></button><?php endif; ?>
+            <button type="button" data-profile-style="comment.open-control" data-comment-compose-open aria-controls="post-comment-form-<?= $postId ?>">Comment</button>
         </div>
-        <form class="post-comment-form" data-profile-style="comment.composer" data-post-comment-form>
+        <form id="post-comment-form-<?= $postId ?>" class="post-comment-form" data-profile-style="comment.composer" data-post-comment-form hidden>
             <textarea name="content" data-character-limit="1000" placeholder="Write a comment..." required data-profile-style="comment.composer-field"></textarea>
             <span class="comment-character-count" data-comment-character-count aria-label="0 of 1000 characters">0/1000</span>
-            <button type="submit" data-profile-style="comment.composer-submit">Comment</button>
+            <button type="submit" data-profile-style="comment.composer-submit">Post</button>
+            <button type="button" data-profile-style="comment.cancel-control" data-comment-compose-cancel aria-label="Cancel comment" title="Cancel">&times;</button>
         </form>
         <p class="post-interaction-status" data-profile-style="comment.status" data-post-interaction-status role="status" hidden></p>
-        <div class="post-comments" data-profile-style="comment.list" data-post-comments>
+        <div id="post-comments-<?= $postId ?>" class="post-comments" data-profile-style="comment.list" data-post-comments hidden>
             <?php foreach ($comments as $comment) renderPostComment($comment, $viewerId, $ownerId, $assetPrefix); ?>
         </div>
     </div>

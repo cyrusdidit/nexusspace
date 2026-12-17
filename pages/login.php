@@ -72,10 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
 </head>
-<body>
-    <main class="card">
+<body class="login-page">
+    <main class="card login-card">
         <h1>Log in</h1>
-        <p>Welcome back to NexusSpace.</p>
+        <p class="login-intro">Welcome back to NexusSpace.</p>
 
         <?php if ($sessionExpired): ?>
             <p class="settings-notice" role="status">Your session expired. Please log in again.</p>
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="error-box" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
         <?php endif; ?>
 
-        <form method="post">
+        <form class="login-form" method="post">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
             <label for="identity">Username or email address</label>
             <input id="identity" name="identity" type="text" value="<?= htmlspecialchars($identity, ENT_QUOTES, 'UTF-8') ?>" autocomplete="username" required>
@@ -93,11 +93,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label for="password">Password</label>
             <input id="password" name="password" type="password" maxlength="64" autocomplete="current-password" required>
 
-            <button type="submit">Log in</button>
+            <div class="login-submit-actions">
+                <button type="submit">Log in</button>
+                <a class="button button-secondary" href="register.php">Create an account</a>
+            </div>
         </form>
 
-        <p>New here? <a href="register.php">Create an account</a>.</p>
-        <p><a href="../index.php">Back to home</a></p>
+        <nav class="login-link-actions" aria-label="Page navigation">
+            <a class="button button-secondary" href="../index.php">← Back to home</a>
+        </nav>
     </main>
 </body>
 </html>

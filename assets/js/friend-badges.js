@@ -1,14 +1,28 @@
 document.addEventListener('DOMContentLoaded', () => {
     const total = document.querySelector('[data-unread-total]');
-    if (!total) return;
     const badges = document.querySelectorAll('[data-friend-unread]');
-    document.querySelectorAll('[data-top-friend-chat]').forEach((link) => {
+    const pendingFriendClicks = new WeakMap();
+    document.querySelectorAll('.dashboard-sidebar [data-top-friend-chat]').forEach((link) => {
         link.addEventListener('click', (event) => {
-            if (!window.miniChat) return;
             event.preventDefault();
-            window.miniChat.open(Number(link.dataset.topFriendChat));
+            const existing = pendingFriendClicks.get(link);
+            if (existing) window.clearTimeout(existing);
+            const timer = window.setTimeout(() => {
+                pendingFriendClicks.delete(link);
+                window.miniChat?.open(Number(link.dataset.topFriendChat));
+            }, 260);
+            pendingFriendClicks.set(link, timer);
+        });
+        link.addEventListener('dblclick', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const timer = pendingFriendClicks.get(link);
+            if (timer) window.clearTimeout(timer);
+            pendingFriendClicks.delete(link);
+            window.location.href = `pages/profile.php?id=${encodeURIComponent(link.dataset.topFriendChat)}`;
         });
     });
+    if (!total) return;
     const update = (data) => {
         total.hidden = data.totalUnread === 0;
         total.textContent = String(data.totalUnread);
