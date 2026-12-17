@@ -3,7 +3,7 @@
 
     const storageKey = 'nexusspace-site-theme-v1';
     const themes = [
-        { id: 'blue', name: 'Nexus blue', background: '#dff2ff' },
+        { id: 'blue', name: 'Nexus blue', background: '#d7efff' },
         { id: 'pink', name: 'Rose pink', background: '#f9e3ec' },
         { id: 'lavender', name: 'Lavender', background: '#eee8f8' },
         { id: 'mint', name: 'Mint', background: '#e1f3eb' },

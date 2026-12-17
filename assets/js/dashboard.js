@@ -783,6 +783,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const setAppearanceOpen = (open) => {
             appearancePanel.hidden = !open;
             appearanceToggle.setAttribute('aria-expanded', String(open));
+            document.body.classList.toggle('is-editing-dashboard-appearance', open);
             if (open) backgroundColor?.focus();
         };
 
@@ -1064,7 +1065,13 @@ document.addEventListener('DOMContentLoaded', () => {
         appearancePanel.dataset.savedImage = data.imageUrl || '';
         if (backgroundColor) backgroundColor.value = data.backgroundColor;
         if (backgroundValue) backgroundValue.value = data.backgroundColor.toUpperCase();
-        if (dashboardBackground) dashboardBackground.style.backgroundColor = data.backgroundColor;
+        if (dashboardBackground) {
+            if (data.backgroundColor.toLowerCase() === '#dff2ff') {
+                dashboardBackground.style.removeProperty('background-color');
+            } else {
+                dashboardBackground.style.backgroundColor = data.backgroundColor;
+            }
+        }
         if (positionXInput) positionXInput.value = String(data.positionX);
         if (positionYInput) positionYInput.value = String(data.positionY);
         if (imageZoomValue) imageZoomValue.value = String(data.zoom);

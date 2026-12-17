@@ -202,7 +202,7 @@ a {
 .profile-sidebar-resize:hover, .profile-sidebar-resize:focus-visible { background: var(--theme-accent-strong, #176fa1); color: #fff; }
 .profile-sidebar-resize span { pointer-events: none; font-size: 12px; line-height: 1; }
 .profile-page.is-resizing-profile-sidebar, .profile-page.is-resizing-profile-sidebar * { cursor: ew-resize !important; user-select: none !important; }
-.profile-sidebar-actions { display: flex; flex-shrink: 0; gap: 3px; padding: 4px; }
+.profile-sidebar-actions { display: flex; flex-shrink: 0; gap: 6px; padding: 0; }
 .profile-icon-button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; background: var(--theme-accent-strong, #176fa1); color: #fff; font-size: 18px; line-height: 1; text-decoration: none; }
 .profile-icon-button:hover { background: var(--theme-accent, #166da5); color: #fff; text-decoration: none; }
 .profile-icon-button:focus-visible { outline: 2px solid var(--theme-accent, #166da5); outline-offset: -2px; }
@@ -1404,7 +1404,7 @@ main.dashboard {
 .sidebar-actions a { background: var(--theme-accent, #166da5); }
 .sidebar-actions .settings-link { background: var(--theme-accent-strong, #176fa1); }
 .sidebar-actions .sidebar-logout-form { margin: 0; }
-.sidebar-actions .sidebar-logout-form button { background: #bd3642; }
+.sidebar-actions .sidebar-logout-form button { background: linear-gradient(180deg, var(--theme-accent, #55b5e5), var(--theme-accent-strong, #176fa1)); }
 .copyright { color: var(--theme-muted, #4d6b80); }
 .dashboard-copyright { color: #fff; }
 .user-search button { background: var(--theme-accent-strong, #176fa1); }
@@ -1840,18 +1840,26 @@ main.public-landing { display: grid; grid-template-columns: minmax(0, 1.25fr) mi
 
 /* Account-wide theme palettes. Custom wallpaper colors and images remain user-controlled. */
 html[data-site-theme="blue"] {
-    --theme-page: #dff2ff;
-    --theme-panel: #eaf7ff;
-    --theme-surface: #f6fcff;
-    --theme-soft: #b9e3f8;
-    --theme-border: #9dcce8;
-    --theme-border-strong: #79b9dd;
-    --theme-border-soft: #cce7f5;
-    --theme-accent: #166da5;
-    --theme-accent-strong: #176fa1;
-    --theme-accent-light: #238bc5;
-    --theme-text: #163b5c;
-    --theme-muted: #496b82;
+    --theme-page: #d7efff;
+    --theme-panel: #c4e7fb;
+    --theme-surface: #f4fbff;
+    --theme-soft: #a9daf4;
+    --theme-border: #82bde0;
+    --theme-border-strong: #4f9ccc;
+    --theme-border-soft: #bfdef0;
+    --theme-accent: #126da1;
+    --theme-accent-strong: #147db5;
+    --theme-accent-light: #51afe3;
+    --theme-text: #123b5a;
+    --theme-muted: #3e6680;
+    --theme-glass: rgb(244 251 255 / 88%);
+    --theme-chrome-top: #bdeaff;
+    --theme-chrome-bottom: #3d9bd0;
+    --theme-wallpaper-image: url("../images/y2k-sky-water.png");
+    --theme-user-header-image: url("../images/themes/nexus-blue-webcore-header.png");
+    --theme-backdrop-image: linear-gradient(145deg, rgb(244 251 255 / 12%), rgb(215 239 255 / 12%)), var(--theme-wallpaper-image);
+    --theme-wallpaper-overlay: rgb(255 255 255 / 0%);
+    --theme-wallpaper-filter: none;
     color-scheme: light;
 }
 html[data-site-theme="pink"] {
@@ -1867,6 +1875,11 @@ html[data-site-theme="pink"] {
     --theme-accent-light: #c34f78;
     --theme-text: #482036;
     --theme-muted: #704256;
+    --theme-wallpaper-image: url("../images/themes/rose-pink.webp");
+    --theme-user-header-image: url("../images/themes/rose-pink-webcore-header.png");
+    --theme-backdrop-image: linear-gradient(145deg, rgb(255 247 250 / 8%), rgb(249 227 236 / 8%)), var(--theme-wallpaper-image);
+    --theme-wallpaper-overlay: transparent;
+    --theme-wallpaper-filter: none;
     color-scheme: light;
 }
 html[data-site-theme="lavender"] {
@@ -1882,6 +1895,11 @@ html[data-site-theme="lavender"] {
     --theme-accent-light: #8065aa;
     --theme-text: #302342;
     --theme-muted: #635477;
+    --theme-wallpaper-image: url("../images/themes/lavender-dusk.webp");
+    --theme-user-header-image: url("../images/themes/lavender-webcore-header.png");
+    --theme-backdrop-image: linear-gradient(145deg, rgb(250 247 255 / 8%), rgb(238 232 248 / 8%)), var(--theme-wallpaper-image);
+    --theme-wallpaper-overlay: transparent;
+    --theme-wallpaper-filter: none;
     color-scheme: light;
 }
 html[data-site-theme="mint"] {
@@ -1897,6 +1915,11 @@ html[data-site-theme="mint"] {
     --theme-accent-light: #398b63;
     --theme-text: #173c2b;
     --theme-muted: #496b58;
+    --theme-wallpaper-image: url("../images/themes/mint-ocean.webp");
+    --theme-user-header-image: url("../images/themes/mint-webcore-header.png");
+    --theme-backdrop-image: linear-gradient(145deg, rgb(245 252 248 / 7%), rgb(225 243 235 / 7%)), var(--theme-wallpaper-image);
+    --theme-wallpaper-overlay: transparent;
+    --theme-wallpaper-filter: none;
     color-scheme: light;
 }
 html[data-site-theme="midnight"] {
@@ -1904,14 +1927,19 @@ html[data-site-theme="midnight"] {
     --theme-panel: #17243a;
     --theme-surface: #1d2d46;
     --theme-soft: #263b59;
-    --theme-border: #3a5578;
-    --theme-border-strong: #52749a;
-    --theme-border-soft: #304663;
+    --theme-border: #2b3f5a;
+    --theme-border-strong: #3b5878;
+    --theme-border-soft: #22354d;
     --theme-accent: #9bc9ff;
     --theme-accent-strong: #28649a;
     --theme-accent-light: #69a8dc;
     --theme-text: #e8f1ff;
     --theme-muted: #bdcce0;
+    --theme-wallpaper-image: url("../images/themes/midnight-pool.webp");
+    --theme-user-header-image: url("../images/themes/midnight-webcore-header.png");
+    --theme-backdrop-image: linear-gradient(180deg, rgb(10 22 42 / 10%), rgb(10 22 42 / 22%)), var(--theme-wallpaper-image);
+    --theme-wallpaper-overlay: transparent;
+    --theme-wallpaper-filter: none;
     color-scheme: dark;
 }
 
@@ -1922,7 +1950,7 @@ html[data-site-theme="midnight"] {
 .site-theme-choice:hover, .site-theme-choice[aria-pressed="true"] { border-color: var(--theme-accent); background: var(--theme-soft); color: var(--theme-text); }
 .site-theme-choice:focus-visible { outline: 2px solid var(--theme-accent); outline-offset: 2px; }
 .site-theme-swatch { flex: 0 0 20px; width: 20px; height: 20px; border: 1px solid rgb(0 0 0 / 25%); border-radius: 50%; }
-.site-theme-swatch--blue { background: linear-gradient(135deg, #dff2ff 0 48%, #238bc5 49%); }
+.site-theme-swatch--blue { background: linear-gradient(135deg, #d7efff 0 48%, #238bc5 49%); }
 .site-theme-swatch--pink { background: linear-gradient(135deg, #f9e3ec 0 48%, #c34f78 49%); }
 .site-theme-swatch--lavender { background: linear-gradient(135deg, #eee8f8 0 48%, #8065aa 49%); }
 .site-theme-swatch--mint { background: linear-gradient(135deg, #e1f3eb 0 48%, #398b63 49%); }
@@ -1938,12 +1966,7 @@ html[data-site-theme] .profile-appearance-panel,
 html[data-site-theme] .profile-cover-panel { border-color: var(--theme-border); background: var(--theme-surface); color: var(--theme-text); }
 html[data-site-theme] .messages-sidebar,
 html[data-site-theme] .profile-sidebar { border-color: var(--theme-border); background: var(--theme-panel); color: var(--theme-text); }
-/* These wallpaper hosts use saved inline colors, but the site palette should
-   recolor their base while leaving their image overlay above it untouched. */
-html[data-site-theme] [data-dashboard-background],
-html[data-site-theme] [data-message-background-shell],
-html[data-site-theme] [data-profile-wallpaper],
-html[data-site-theme] [data-profile-cover] { background-color: var(--theme-page) !important; }
+/* Background color and image choices are user controlled and persist across themes. */
 html[data-site-theme] .profile-customization-tools,
 html[data-site-theme] .profile-customization-preview { border-color: var(--theme-border); background: var(--theme-panel); color: var(--theme-text); }
 html[data-site-theme] .conversation-header,
@@ -1960,3 +1983,1036 @@ html[data-site-theme="midnight"] .profile-sidebar a,
 html[data-site-theme="midnight"] .dashboard-sidebar a { color: var(--theme-accent); }
 html[data-site-theme="midnight"] .profile-customization-editor { background: var(--theme-page); color: var(--theme-text); }
 html[data-site-theme="midnight"] .post-card { background: var(--theme-surface); color: var(--theme-text); }
+
+/* Blue Y2K refresh: sky, water and glossy desktop-window chrome. */
+html[data-site-theme] {
+    font-family: Tahoma, Verdana, Arial, sans-serif;
+    background: var(--theme-page);
+}
+
+html[data-site-theme] body:not(.dashboard-page):not(.messages-body):not(.profile-page):not(.profile-customization-page) {
+    background-color: var(--theme-page);
+    background-image: var(--theme-backdrop-image);
+    background-attachment: fixed;
+    background-position: center;
+    background-size: cover;
+}
+
+html[data-site-theme] body.dashboard-page,
+html[data-site-theme] body.messages-body,
+html[data-site-theme] body.profile-page,
+html[data-site-theme] body.profile-customization-page {
+    background-color: var(--theme-page);
+    background-image: var(--theme-backdrop-image);
+    background-attachment: fixed;
+    background-position: center;
+    background-size: cover;
+}
+
+/* Swap only built-in scenic wallpapers per theme; uploaded user images stay untouched. */
+html[data-site-theme="pink"] :is(.dashboard-background-surface, .dashboard-background-option, .profile-wallpaper-surface, .profile-cover-surface) img[src$="assets/images/y2k-sky-water.png"] { content: url("../images/themes/rose-pink.webp"); filter: none; }
+html[data-site-theme="lavender"] :is(.dashboard-background-surface, .dashboard-background-option, .profile-wallpaper-surface, .profile-cover-surface) img[src$="assets/images/y2k-sky-water.png"] { content: url("../images/themes/lavender-dusk.webp"); filter: none; }
+html[data-site-theme="mint"] :is(.dashboard-background-surface, .dashboard-background-option, .profile-wallpaper-surface, .profile-cover-surface) img[src$="assets/images/y2k-sky-water.png"] { content: url("../images/themes/mint-ocean.webp"); filter: none; }
+html[data-site-theme="midnight"] :is(.dashboard-background-surface, .dashboard-background-option, .profile-wallpaper-surface, .profile-cover-surface) img[src$="assets/images/y2k-sky-water.png"] { content: url("../images/themes/midnight-pool.webp"); filter: none; }
+
+html[data-site-theme] .conversation-background[data-default-wallpaper="true"] { background-image: var(--theme-wallpaper-image) !important; }
+
+html[data-site-theme] .conversation-background[data-default-wallpaper="true"]::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: var(--theme-wallpaper-overlay, transparent);
+    content: "";
+    pointer-events: none;
+}
+
+html[data-site-theme] button,
+html[data-site-theme] .button,
+html[data-site-theme] input,
+html[data-site-theme] textarea,
+html[data-site-theme] select {
+    font-family: Tahoma, Verdana, Arial, sans-serif;
+}
+
+html[data-site-theme] button:not(.notifications-toggle),
+html[data-site-theme] .button {
+    border: 1px solid color-mix(in srgb, var(--theme-accent-strong) 72%, #fff);
+    border-radius: 8px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent-light) 82%, #fff) 0%, var(--theme-accent-light) 38%, var(--theme-accent-strong) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -2px 0 rgb(12 67 111 / 20%), 0 2px 4px rgb(22 91 133 / 18%);
+    text-shadow: 0 1px rgb(0 42 79 / 18%);
+}
+
+html[data-site-theme] button:not(.notifications-toggle):hover,
+html[data-site-theme] .button:hover {
+    filter: brightness(1.06) saturate(1.05);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 -2px 0 rgb(12 67 111 / 20%), 0 4px 9px rgb(22 91 133 / 22%);
+}
+
+html[data-site-theme] button:not(.notifications-toggle):active,
+html[data-site-theme] .button:active {
+    filter: brightness(.98);
+    box-shadow: inset 0 2px 5px rgb(12 67 111 / 25%);
+}
+
+/* Small header icon controls use the same palette without changing their size. */
+html[data-site-theme] button.notifications-toggle {
+    box-sizing: border-box;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--theme-surface), var(--theme-panel));
+    color: var(--theme-text);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 82%), 0 2px 4px rgb(22 91 133 / 18%);
+}
+
+html[data-site-theme] button.notifications-toggle:hover,
+html[data-site-theme] button.notifications-toggle:focus-visible {
+    border-color: var(--theme-accent);
+    background: var(--theme-soft);
+    color: var(--theme-text);
+}
+
+html[data-site-theme] .notifications-panel {
+    border-color: var(--theme-border);
+    background: var(--theme-panel);
+}
+
+html[data-site-theme] .notifications-heading {
+    background: linear-gradient(180deg, var(--theme-accent-light), var(--theme-accent-strong));
+}
+
+html[data-site-theme] .notifications-toolbar,
+html[data-site-theme] .notifications-list,
+html[data-site-theme] .notifications-read-all {
+    border-color: var(--theme-border);
+    background-color: var(--theme-surface);
+    color: var(--theme-text);
+}
+
+html[data-site-theme] input:not([type="color"]),
+html[data-site-theme] textarea,
+html[data-site-theme] select {
+    border-color: var(--theme-border-strong);
+    border-radius: 7px;
+    box-shadow: inset 0 1px 3px rgb(25 84 121 / 10%), 0 1px 0 rgb(255 255 255 / 80%);
+}
+
+html[data-site-theme] .card,
+html[data-site-theme] main:not(.card):not(.dashboard):not(.messages-page),
+html[data-site-theme] .moderation-card,
+html[data-site-theme] .public-post-list .post-card {
+    border: 1px solid color-mix(in srgb, var(--theme-border-strong) 58%, #fff);
+    border-radius: 13px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 14px 36px rgb(37 107 151 / 18%);
+}
+
+html[data-site-theme="blue"] .card,
+html[data-site-theme="blue"] main:not(.card):not(.dashboard):not(.messages-page) {
+    background: linear-gradient(145deg, rgb(255 255 255 / 95%), rgb(235 248 255 / 92%));
+    backdrop-filter: blur(12px);
+}
+
+html[data-site-theme="blue"] .dashboard,
+html[data-site-theme="blue"] .messages-page,
+html[data-site-theme="blue"] .profile-sheet {
+    background: transparent;
+}
+
+html[data-site-theme="blue"] .dashboard-sidebar {
+    isolation: isolate;
+    overflow: visible;
+    border-right: 1px solid rgb(71 147 190 / 48%);
+    background: linear-gradient(180deg, rgb(239 250 255 / 94%), rgb(212 239 252 / 91%));
+    box-shadow: inset -1px 0 rgb(255 255 255 / 85%), 5px 0 18px rgb(27 96 138 / 10%);
+    backdrop-filter: blur(12px);
+}
+
+html[data-site-theme="blue"] .dashboard-user-row {
+    margin: 7px 7px 4px;
+    padding: 3px;
+    border: 1px solid rgb(79 156 204 / 72%);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgb(255 255 255 / 55%), rgb(179 227 250 / 42%)), url("../images/y2k-pool-water.jpg") center 48% / cover;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgb(28 103 151 / 14%);
+}
+
+html[data-site-theme="blue"] .dashboard-user { color: #123b5a; }
+html[data-site-theme="blue"] .dashboard-avatar .mini-avatar,
+html[data-site-theme="blue"] .profile-picture,
+html[data-site-theme="blue"] .conversation-header-avatar,
+html[data-site-theme="blue"] .conversation-list-avatar {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px rgb(82 166 211 / 54%), 0 3px 10px rgb(24 101 151 / 18%);
+}
+
+html[data-site-theme="blue"] .dashboard-sidebar .panel-heading,
+html[data-site-theme="blue"] .profile-top-eight .panel-heading {
+    border: 1px solid #70b6db;
+    border-radius: 8px 8px 0 0;
+    background: linear-gradient(180deg, #7dcef2 0%, #43a4d5 48%, #268ac1 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 75%), 0 2px 5px rgb(28 103 151 / 16%);
+    color: #fff;
+    text-shadow: 0 1px 2px rgb(16 74 111 / 28%);
+}
+
+html[data-site-theme="blue"] .dashboard-sidebar .friends-list .top-friend-link,
+html[data-site-theme="blue"] .top-eight-friend-picker .top-friend-link {
+    border: 1px solid #75add0;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #fff 0%, #edfaff 42%, #c5e7f7 100%);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgb(42 105 145 / 16%), 0 2px 4px rgb(31 101 148 / 14%);
+}
+
+html[data-site-theme="blue"] .dashboard-feed .post-card,
+html[data-site-theme="blue"] .profile-posts .post-card {
+    border: 1px solid rgb(88 155 193 / 66%);
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgb(255 255 255 / 96%), rgb(241 250 255 / 93%));
+    box-shadow: inset 0 1px 0 #fff, 0 8px 22px rgb(33 105 150 / 14%);
+}
+
+html[data-site-theme="blue"] .post-composer-box,
+html[data-site-theme="blue"] .profile-post-composer .post-composer-box {
+    overflow: hidden;
+    border: 1px solid #5b9fc8;
+    border-radius: 12px;
+    box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgb(30 100 147 / 15%);
+}
+
+html[data-site-theme="blue"] .messages-page {
+    gap: 7px;
+    padding: 7px;
+}
+
+html[data-site-theme="blue"] .messages-sidebar,
+html[data-site-theme="blue"] .conversation,
+html[data-site-theme="blue"] .conversation-profile,
+html[data-site-theme="blue"] .messages-customization-panel {
+    overflow: hidden;
+    border: 1px solid rgb(83 152 194 / 55%);
+    border-radius: 12px;
+    background: rgb(244 251 255 / 88%);
+    box-shadow: inset 0 1px 0 #fff, 0 8px 24px rgb(27 95 137 / 16%);
+    backdrop-filter: blur(12px);
+}
+
+html[data-site-theme="blue"] .messages-sidebar-header,
+html[data-site-theme="blue"] .conversation-header,
+html[data-site-theme="blue"] .settings-header,
+html[data-site-theme="blue"] .profile-customization-header,
+html[data-site-theme="blue"] .profile-appearance-header,
+html[data-site-theme="blue"] .profile-cover-panel > header {
+    border: 0;
+    border-bottom: 1px solid #378fc1;
+    background: linear-gradient(180deg, rgb(112 203 245 / 92%), rgb(43 144 202 / 94%) 58%, rgb(33 121 179 / 96%)), url("../images/y2k-pool-water.jpg") center 38% / cover;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 -2px 0 rgb(13 87 132 / 16%);
+    color: #fff;
+}
+
+html[data-site-theme="blue"] .messages-sidebar-header h1,
+html[data-site-theme="blue"] .conversation-header h2,
+html[data-site-theme="blue"] .conversation-header h2 a,
+html[data-site-theme="blue"] .settings-header h1,
+html[data-site-theme="blue"] .profile-customization-header h1,
+html[data-site-theme="blue"] .profile-appearance-header h2 {
+    color: #fff;
+    text-shadow: 0 1px 2px rgb(17 75 115 / 35%);
+}
+
+html[data-site-theme="blue"] .conversation-header-person,
+html[data-site-theme="blue"] .conversation-header-person:hover,
+html[data-site-theme="blue"] .conversation-header .conversation-customize-toggle,
+html[data-site-theme="blue"] .conversation-header .conversation-profile-toggle,
+html[data-site-theme="blue"] .conversation-header .conversation-message-search-toggle {
+    color: #fff;
+}
+
+html[data-site-theme="blue"] .messages-sidebar-header .messages-dashboard-link,
+html[data-site-theme="blue"] .conversation-mobile-back {
+    border: 1px solid rgb(255 255 255 / 75%);
+    border-radius: 8px;
+    background: linear-gradient(#e7f8ff, #78c7ed 48%, #268ac1);
+    color: #14577f;
+    text-shadow: 0 1px #fff;
+}
+
+html[data-site-theme="blue"] .conversation-content { background: transparent; }
+html[data-site-theme="blue"] .conversation-messages-shell {
+    border: 1px solid rgb(85 158 199 / 64%);
+    border-radius: 12px;
+    background: linear-gradient(rgb(233 248 255 / 68%), rgb(211 239 253 / 78%)), url("../images/y2k-sky-water.png") center / cover;
+    box-shadow: inset 0 1px 0 #fff, 0 3px 12px rgb(31 102 146 / 12%);
+}
+
+html[data-site-theme="blue"] .conversation-message {
+    border: 1px solid #92bdd6;
+    border-radius: 14px 14px 14px 4px;
+    box-shadow: 0 2px 5px rgb(24 86 122 / 12%);
+}
+
+html[data-site-theme="blue"] .conversation-message.is-mine {
+    border-color: #4d9dc9;
+    border-radius: 14px 14px 4px 14px;
+    background: linear-gradient(160deg, #e0f6ff, #b8e4f8);
+}
+
+html[data-site-theme="blue"] .profile-sidebar {
+    border-right: 1px solid rgb(77 147 186 / 65%);
+    background: linear-gradient(180deg, rgb(244 251 255 / 91%), rgb(212 239 252 / 90%));
+    box-shadow: inset -1px 0 #fff, 4px 0 16px rgb(30 99 143 / 10%);
+    backdrop-filter: blur(10px);
+}
+
+
+
+html[data-site-theme="blue"] .profile-page .profile-identity h1,
+html[data-site-theme="blue"] .profile-page .profile-handle,
+html[data-site-theme="blue"] .profile-page .profile-bio { text-shadow: 0 1px 0 rgb(255 255 255 / 74%); }
+
+html[data-site-theme="blue"] .profile-page .profile-top-eight .friends-list .top-friend-link {
+    border: 1px solid #75add0;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #fff 0%, #edfaff 44%, #c6e8f7 100%);
+    box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px rgb(42 105 145 / 14%), 0 2px 4px rgb(31 101 148 / 12%);
+}
+
+html[data-site-theme="blue"] .site-theme-picker,
+html[data-site-theme="blue"] .dashboard-appearance-panel,
+html[data-site-theme="blue"] .profile-appearance-panel,
+html[data-site-theme="blue"] .profile-cover-panel,
+html[data-site-theme="blue"] .profile-customization-tools,
+html[data-site-theme="blue"] .profile-customization-preview {
+    border-color: #6eaed2;
+    background: rgb(242 250 255 / 94%);
+    box-shadow: inset 0 1px 0 #fff, -8px 0 26px rgb(20 91 137 / 14%);
+    backdrop-filter: blur(14px);
+}
+
+html[data-site-theme="blue"] .site-theme-choice {
+    border-radius: 8px;
+    box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgb(33 103 148 / 10%);
+}
+
+html[data-site-theme="blue"] .public-welcome::before {
+    display: block;
+    height: clamp(110px, 17vw, 190px);
+    margin: -20px -20px 24px;
+    border: 3px solid #fff;
+    border-radius: 10px 10px 5px 5px;
+    background: linear-gradient(180deg, rgb(176 226 250 / 8%), rgb(22 113 166 / 18%)), url("../images/y2k-pool-water.jpg") center 48% / cover;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 90%), 0 4px 12px rgb(25 97 143 / 20%);
+    content: "";
+}
+
+html[data-site-theme="blue"] .public-welcome {
+    overflow: hidden;
+    border: 1px solid #6fafd2;
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgb(255 255 255 / 92%), rgb(223 244 255 / 88%));
+    box-shadow: inset 0 1px 0 #fff, 0 16px 38px rgb(35 107 151 / 19%);
+    backdrop-filter: blur(10px);
+}
+
+html[data-site-theme="blue"] .public-brand-mark {
+    border: 2px solid #fff;
+    border-radius: 16px;
+    background: linear-gradient(160deg, #91dfff, #248cc5);
+    box-shadow: inset 0 2px 0 rgb(255 255 255 / 75%), 0 4px 11px rgb(18 100 150 / 22%);
+}
+
+html[data-site-theme="blue"] .profile-page .profile-sheet { background: transparent; }
+html[data-site-theme="blue"] .profile-page .profile-posts { background-attachment: scroll !important; }
+
+@media (max-width: 700px) {
+    html[data-site-theme="blue"] .messages-page { padding: 0; gap: 0; }
+    html[data-site-theme="blue"] .messages-sidebar,
+    html[data-site-theme="blue"] .conversation,
+    html[data-site-theme="blue"] .conversation-profile,
+    html[data-site-theme="blue"] .messages-customization-panel { border-radius: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html[data-site-theme="blue"] .dashboard-sidebar .panel-heading,
+    html[data-site-theme="blue"] .messages-sidebar-header,
+    html[data-site-theme="blue"] .conversation-header {
+        background-size: auto, 115% auto;
+        transition: filter 180ms ease, box-shadow 180ms ease;
+    }
+    html[data-site-theme="blue"] button:not(.notifications-toggle):hover,
+    html[data-site-theme="blue"] .button:hover { transform: translateY(-1px); }
+}
+
+/* Small-screen polish from the first visual review. */
+html[data-site-theme="blue"] .profile-customization-page {
+    width: 100%;
+    min-width: 0;
+    max-width: 100vw;
+    overflow-x: hidden;
+}
+
+html[data-site-theme="blue"] .profile-customization-workspace {
+    grid-template-columns: minmax(0, 390px) minmax(0, 1fr);
+}
+
+html[data-site-theme="blue"] .profile-appearance-panel,
+html[data-site-theme="blue"] .profile-cover-panel,
+html[data-site-theme="blue"] .dashboard-appearance-panel,
+html[data-site-theme="blue"] .messages-customization-panel {
+    box-sizing: border-box;
+    max-width: 100vw;
+    overflow-x: hidden;
+}
+
+html[data-site-theme="blue"] .profile-appearance-panel :is(input, select, textarea),
+html[data-site-theme="blue"] .profile-cover-panel :is(input, select, textarea),
+html[data-site-theme="blue"] .dashboard-appearance-panel :is(input, select, textarea),
+html[data-site-theme="blue"] .messages-customization-panel :is(input, select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+html[data-site-theme="blue"] .profile-top-eight .friends-list li.top-eight-empty {
+    width: calc(100% + 29px);
+    margin-left: -29px;
+    padding-inline: 8px;
+}
+
+html[data-site-theme="blue"] button:not(.notifications-toggle),
+html[data-site-theme="blue"] .button {
+    border-radius: 6px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 72%), 0 1px 3px rgb(22 91 133 / 15%);
+    text-shadow: none;
+}
+
+html[data-site-theme="blue"] button:not(.notifications-toggle):hover,
+html[data-site-theme="blue"] .button:hover {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 82%), 0 3px 7px rgb(22 91 133 / 18%);
+}
+
+html[data-site-theme="blue"] .messages-sidebar-header,
+html[data-site-theme="blue"] .conversation-header,
+html[data-site-theme="blue"] .settings-header,
+html[data-site-theme="blue"] .profile-customization-header,
+html[data-site-theme="blue"] .profile-appearance-header,
+html[data-site-theme="blue"] .profile-cover-panel > header {
+    background-image: linear-gradient(180deg, rgb(112 203 245 / 97%), rgb(43 144 202 / 97%) 58%, rgb(33 121 179 / 98%)), url("../images/y2k-pool-water.jpg");
+}
+
+@media (max-width: 700px) {
+    html[data-site-theme="blue"] .profile-customization-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+/* Profile action hierarchy and compact appearance menus. */
+html[data-site-theme="blue"] .profile-bio-section.is-empty {
+    height: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    box-shadow: none;
+}
+
+html[data-site-theme="blue"] .profile-bio-section.is-empty > .profile-bio {
+    display: none;
+}
+
+html[data-site-theme="blue"] .profile-bio-section.is-empty:has(.profile-bio-editor[open]) {
+    height: 190px;
+    padding: 24px 32px;
+    overflow: hidden;
+    background: #d7efff;
+    box-shadow: inset 0 0 0 1px #82bde0;
+}
+
+html[data-site-theme="blue"] .profile-sidebar .profile-friend-actions {
+    gap: 6px;
+    margin-top: 12px;
+}
+
+html[data-site-theme="blue"] .profile-sidebar .profile-friend-actions button,
+html[data-site-theme="blue"] .profile-sidebar .profile-friend-actions .button {
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+html[data-site-theme="blue"] .profile-friend-actions .button-secondary,
+html[data-site-theme="blue"] .button-secondary {
+    border: 1px solid #78afd0;
+    background: linear-gradient(180deg, #fff, #e5f4fc);
+    color: #155e87;
+    text-shadow: none;
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgb(22 91 133 / 10%);
+}
+
+html[data-site-theme="blue"] .profile-friend-actions .button-secondary:hover,
+html[data-site-theme="blue"] .button-secondary:hover {
+    border-color: #428fbb;
+    background: #d9effb;
+    color: #104d70;
+}
+
+html[data-site-theme="blue"] .profile-friend-actions [data-block-button] {
+    border-color: #c76c7a;
+    background: linear-gradient(180deg, #fff, #ffedf0);
+    color: #8e3040;
+}
+
+html[data-site-theme="blue"] .profile-friend-actions [data-block-button]:hover {
+    background: #ffe0e5;
+    color: #762332;
+}
+
+html[data-site-theme="blue"] .site-theme-picker {
+    box-sizing: border-box;
+    border-radius: 10px;
+    background: #f3faff;
+    box-shadow: inset 0 1px 0 #fff;
+}
+
+html[data-site-theme="blue"] .site-theme-choice {
+    min-height: 34px;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: none;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+html[data-site-theme="blue"] .site-theme-choice:hover,
+html[data-site-theme="blue"] .site-theme-choice[aria-pressed="true"] {
+    border-color: #197daf;
+    background: #dff3ff;
+    color: #124565;
+}
+
+html[data-site-theme="blue"] .profile-appearance-tabs {
+    gap: 4px;
+    margin: 8px 10px 0;
+    padding: 4px;
+    border: 1px solid #a6d2e8;
+    border-radius: 10px;
+    background: #e6f5fd;
+}
+
+html[data-site-theme="blue"] .profile-appearance-tabs button {
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #315d78;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+html[data-site-theme="blue"] .profile-appearance-tabs button + button {
+    border-left: 1px solid transparent;
+}
+
+html[data-site-theme="blue"] .profile-appearance-tabs button[aria-pressed="true"] {
+    border-color: #197daf;
+    background: linear-gradient(180deg, #59b2e0, #1682b9);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 2px rgb(17 90 132 / 16%);
+}
+
+html[data-site-theme="blue"] .profile-appearance-content {
+    padding: 14px;
+}
+
+html[data-site-theme="blue"] .profile-appearance-content h3 {
+    padding-bottom: 8px;
+    border-bottom: 1px solid #c1e0f0;
+}
+
+html[data-site-theme="blue"] .profile-wallpaper-modes,
+html[data-site-theme="blue"] .profile-wallpaper-fit {
+    overflow: hidden;
+    border-radius: 8px;
+    background: #e7f5fc;
+}
+
+html[data-site-theme="blue"] .profile-wallpaper-modes label,
+html[data-site-theme="blue"] .profile-wallpaper-fit label {
+    min-height: 34px;
+    background: #e7f5fc;
+    color: #245c7e;
+    font-weight: 600;
+}
+
+html[data-site-theme="blue"] .profile-wallpaper-modes label:has(input:checked),
+html[data-site-theme="blue"] .profile-wallpaper-fit label:has(input:checked) {
+    background: #177fb5;
+    color: #fff;
+}
+
+html[data-site-theme="blue"] .profile-customization-tabs {
+    gap: 4px;
+    padding: 5px;
+    background: #e6f5fd;
+}
+
+html[data-site-theme="blue"] .profile-customization-tabs button {
+    height: 32px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: #315d78;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+html[data-site-theme="blue"] .profile-customization-tabs button[aria-selected="true"] {
+    border-color: #197daf;
+    background: linear-gradient(180deg, #59b2e0, #1682b9);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+html[data-site-theme="blue"] .messages-background-modes,
+html[data-site-theme="blue"] .dashboard-background-modes {
+    overflow: hidden;
+    border: 1px solid #a6d2e8;
+    border-radius: 8px;
+    background: #e7f5fc;
+}
+
+html[data-site-theme="blue"] .messages-background-modes label,
+html[data-site-theme="blue"] .dashboard-background-modes label {
+    min-height: 34px;
+    background: #e7f5fc;
+    color: #245c7e;
+    font-weight: 600;
+}
+
+html[data-site-theme="blue"] .messages-background-modes label:has(input:checked),
+html[data-site-theme="blue"] .dashboard-background-modes label:has(input:checked) {
+    background: #177fb5;
+    color: #fff;
+}
+/* Keep button and menu geometry stable when a user changes color palettes. */
+html[data-site-theme] body .button-secondary {
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 7px;
+    background: linear-gradient(180deg, var(--theme-surface), var(--theme-panel));
+    color: var(--theme-text);
+    text-shadow: none;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 78%), 0 1px 2px rgb(22 91 133 / 10%);
+}
+
+html[data-site-theme] body .button-secondary:hover {
+    border-color: var(--theme-accent);
+    background: var(--theme-soft);
+    color: var(--theme-text);
+}
+
+html[data-site-theme] body .site-theme-picker {
+    box-sizing: border-box;
+    border-radius: 10px;
+    border-color: var(--theme-border);
+    background: var(--theme-panel);
+}
+
+html[data-site-theme] body .site-theme-choice {
+    box-sizing: border-box;
+    min-height: 34px;
+    border: 1px solid var(--theme-border);
+    border-radius: 7px;
+    background: var(--theme-surface);
+    color: var(--theme-text);
+    box-shadow: none;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+html[data-site-theme] body .site-theme-choice:hover,
+html[data-site-theme] body .site-theme-choice[aria-pressed="true"] {
+    border-color: var(--theme-accent);
+    background: var(--theme-soft);
+    color: var(--theme-text);
+}
+
+html[data-site-theme] body .profile-appearance-tabs,
+html[data-site-theme] body .profile-customization-tabs {
+    box-sizing: border-box;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--theme-border);
+    border-radius: 10px;
+    background: var(--theme-panel);
+}
+
+html[data-site-theme] body .profile-appearance-tabs {
+    margin: 8px 10px 0;
+}
+
+html[data-site-theme] body .profile-appearance-tabs button,
+html[data-site-theme] body .profile-customization-tabs button {
+    box-sizing: border-box;
+    min-width: 0;
+    height: 34px;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--theme-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+html[data-site-theme] body .profile-appearance-tabs button + button {
+    border-left: 1px solid transparent;
+}
+
+html[data-site-theme] body .profile-appearance-tabs button[aria-pressed="true"],
+html[data-site-theme] body .profile-customization-tabs button[aria-selected="true"] {
+    border-color: var(--theme-accent);
+    background: linear-gradient(180deg, var(--theme-accent-light), var(--theme-accent-strong));
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+html[data-site-theme] body .profile-appearance-content,
+html[data-site-theme] body .profile-customization-tools {
+    min-width: 0;
+}
+
+html[data-site-theme] body .profile-appearance-content h3 {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--theme-border-soft);
+}
+
+html[data-site-theme] body .profile-wallpaper-modes,
+html[data-site-theme] body .profile-wallpaper-fit,
+html[data-site-theme] body .messages-background-modes,
+html[data-site-theme] body .dashboard-background-modes {
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+    background: var(--theme-panel);
+}
+
+html[data-site-theme] body .profile-wallpaper-modes label,
+html[data-site-theme] body .profile-wallpaper-fit label,
+html[data-site-theme] body .messages-background-modes label,
+html[data-site-theme] body .dashboard-background-modes label {
+    box-sizing: border-box;
+    min-height: 34px;
+    background: var(--theme-panel);
+    color: var(--theme-text);
+    font-weight: 600;
+}
+
+html[data-site-theme] body .profile-wallpaper-modes label:has(input:checked),
+html[data-site-theme] body .profile-wallpaper-fit label:has(input:checked),
+html[data-site-theme] body .messages-background-modes label:has(input:checked),
+html[data-site-theme] body .dashboard-background-modes label:has(input:checked) {
+    background: var(--theme-accent-strong);
+    color: #fff;
+}
+
+html[data-site-theme] body .profile-top-eight .panel-heading {
+    min-height: 44px;
+    box-sizing: border-box;
+}
+
+html[data-site-theme] body .profile-top-eight .friends-link {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 8px 12px;
+}
+
+html[data-site-theme] body .profile-top-eight .friends-reorder {
+    display: grid;
+    box-sizing: border-box;
+    flex: 0 0 36px;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: 0 4px 0 0;
+    border: 1px solid var(--theme-border);
+    border-radius: 7px;
+    background: linear-gradient(180deg, var(--theme-accent-light), var(--theme-accent-strong));
+    color: #fff;
+    font-size: 18px;
+    line-height: 1;
+}
+
+html[data-site-theme] body .profile-top-eight .friends-reorder img {
+    display: none;
+}
+
+html[data-site-theme] body .profile-top-eight .friends-reorder span {
+    color: inherit;
+    font-size: 18px;
+}
+
+html[data-site-theme] body .profile-sidebar .profile-written-status-wrap {
+    min-height: 30px;
+    padding: 0 25px 0 0;
+}
+
+html[data-site-theme] body .profile-sidebar .profile-inline-status {
+    grid-template-columns: minmax(0, 1fr) 24px;
+    min-height: 30px;
+    padding: 2px;
+    border: 1px solid var(--theme-border);
+    border-radius: 9px;
+    background: linear-gradient(180deg, var(--theme-surface), var(--theme-panel));
+    box-shadow: inset 0 1px 2px rgb(26 92 128 / 8%);
+}
+
+html[data-site-theme] body .profile-sidebar .profile-inline-status input[type="text"] {
+    height: 24px;
+    padding: 0 7px;
+    color: var(--theme-text);
+    font-weight: 700;
+}
+
+html[data-site-theme] body .profile-sidebar .profile-written-status {
+    box-sizing: border-box;
+    min-height: 28px;
+    margin: 0 0 4px;
+    padding: 4px 9px;
+    border: 1px solid var(--theme-border);
+    border-radius: 9px;
+    background: linear-gradient(180deg, var(--theme-surface), var(--theme-panel));
+    color: var(--theme-accent-strong);
+    font-weight: 700;
+    line-height: 18px;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 74%);
+}
+
+html[data-site-theme] body .profile-sidebar .status-edit-pencil {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--theme-accent-strong);
+    color: #fff;
+}
+
+html[data-site-theme] body .profile-sidebar .status-edit-pencil:hover,
+html[data-site-theme] body .profile-sidebar .status-edit-pencil:focus-visible {
+    background: var(--theme-accent);
+    color: #fff;
+}
+
+html[data-site-theme] body .profile-bio-section.is-empty {
+    height: 30px;
+    min-height: 30px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border-top: 1px solid var(--theme-border);
+    border-bottom: 1px solid var(--theme-border);
+    background: color-mix(in srgb, var(--theme-surface) 72%, transparent);
+    box-shadow: inset 0 1px 0 #fff;
+}
+
+html[data-site-theme] body .profile-bio-section.is-empty > .profile-bio {
+    display: none;
+}
+
+html[data-site-theme] body .profile-bio-section.is-empty:has(.profile-bio-editor[open]) {
+    height: 190px;
+    min-height: 190px;
+    padding: 24px 32px;
+    overflow: hidden;
+    background: var(--theme-panel);
+    box-shadow: inset 0 0 0 1px var(--theme-border-strong);
+}
+
+html[data-site-theme] body .profile-friend-actions [data-block-button] {
+    border-color: #c76c7a;
+    background: linear-gradient(180deg, #fff, #ffedf0);
+    color: #8e3040;
+    text-shadow: none;
+}
+
+html[data-site-theme] body .profile-friend-actions [data-block-button]:hover {
+    background: #ffe0e5;
+    color: #762332;
+}
+
+html[data-site-theme] body .profile-page .profile-top-eight .friends-list .top-friend-link,
+html[data-site-theme] body .dashboard-sidebar .friends-list .top-friend-link {
+    box-sizing: border-box;
+    height: 31px;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--theme-surface), var(--theme-panel));
+    color: var(--theme-text);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgb(22 91 133 / 12%);
+}
+html[data-site-theme] body .profile-sidebar .profile-written-status-wrap {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+html[data-site-theme] body .profile-sidebar .profile-inline-status {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+html[data-site-theme] body .dashboard-user-row {
+    border-color: var(--theme-border-strong);
+    border-radius: 10px;
+    background-color: var(--dashboard-user-header-color, var(--theme-page));
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--theme-surface) 24%, transparent), color-mix(in srgb, var(--theme-page) 12%, transparent)), var(--dashboard-user-header-image, var(--theme-user-header-image));
+    background-position: center, center 48%;
+    background-size: cover;
+}
+html[data-site-theme] body.dashboard-page .dashboard-user-row[data-user-header-color="true"] { background-image: linear-gradient(180deg, color-mix(in srgb, var(--theme-surface) 82%, transparent), color-mix(in srgb, var(--theme-page) 66%, transparent)); }
+
+/* Stable controls and dashboard utilities shared by every preset. */
+html[data-site-theme] body .dashboard-composer-area { position: relative; display: flex; align-items: flex-start; gap: 6px; margin: 0 0 18px; }
+html[data-site-theme] body .dashboard-composer-area .post-composer { flex: 1 1 auto; min-width: 0; margin: 0; }
+html[data-site-theme] body .dashboard-composer-area .post-composer-expand,
+html[data-site-theme] body .dashboard-composer-area .dashboard-search-toggle,
+html[data-site-theme] body .notifications-panel .notifications-toggle,
+html[data-site-theme] body .sidebar-actions > a,
+html[data-site-theme] body .sidebar-actions > button,
+html[data-site-theme] body .sidebar-actions .sidebar-logout-form button,
+html[data-site-theme] body .profile-sidebar-actions .profile-icon-button {
+    box-sizing: border-box;
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border: 1px solid var(--theme-border-strong, #79b9dd);
+    border-radius: 8px;
+    background: linear-gradient(180deg, var(--theme-accent, #55b5e5), var(--theme-accent-strong, #176fa1));
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 62%), 0 2px 4px rgb(22 59 92 / 20%);
+}
+html[data-site-theme] body .dashboard-composer-area .post-composer-expand { top: 0; right: 0; display: grid; place-items: center; font-size: 22px; }
+html[data-site-theme] body .dashboard-composer-area .dashboard-search-toggle { position: relative; z-index: 4; top: auto; right: auto; display: grid; place-items: center; flex: 0 0 34px; margin: 0; cursor: pointer; }
+html[data-site-theme] body .dashboard-composer-area .dashboard-search-icon-placeholder { width: 20px; height: 20px; object-fit: contain; filter: brightness(0) invert(1); }
+html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover { position: absolute; z-index: 42; top: 42px; right: 0; left: auto; display: flex; box-sizing: border-box; width: min(320px, 100%); margin: 0; padding: 7px; border: 1px solid var(--theme-border-strong, #79b9dd); border-radius: 9px; background: var(--theme-surface, #f6fcff); box-shadow: 0 8px 22px rgb(22 59 92 / 24%); }
+html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover[hidden] { display: none; }
+html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover input[type="search"] { box-sizing: border-box; flex: 1 1 auto; min-width: 0; }
+html[data-site-theme] body .dashboard-composer-area .dashboard-user-search-popover > button { flex: 0 0 auto; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel { position: fixed; z-index: 70; top: 24px; right: 12px; box-sizing: border-box; width: 40px; height: 40px; min-height: 40px; margin: 0; overflow: visible; border: 0; background: transparent; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-heading { box-sizing: border-box; width: 40px; height: 40px; border: 0; border-radius: 9px; background: transparent; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-toggle { position: relative; display: grid; place-items: center; width: 40px; min-width: 40px; height: 40px; min-height: 40px; border-radius: 9px; cursor: pointer; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notification-bell-icon { width: 22px; height: 22px; object-fit: contain; filter: brightness(0) invert(1); }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-popover { position: absolute; top: calc(100% + 8px); right: 0; left: auto; width: min(320px, calc(100vw - 24px)); height: min(260px, 55vh); border: 1px solid var(--theme-border-strong, #79b9dd); border-radius: 10px; background: var(--theme-surface, #f6fcff); box-shadow: 0 8px 24px rgb(22 59 92 / 28%); }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel.is-collapsed .notifications-popover { display: none; }
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel:not(.is-collapsed) { width: 40px; height: 40px; }
+html[data-site-theme] body .sidebar-actions { align-items: center; gap: 6px; min-height: 42px; }
+html[data-site-theme] body .sidebar-actions .sidebar-logout-form { display: contents; }
+html[data-site-theme] body .sidebar-actions .moderation-link { display: flex; }
+html[data-site-theme] body .sidebar-actions > a:hover,
+html[data-site-theme] body .sidebar-actions > button:hover,
+html[data-site-theme] body .sidebar-actions .sidebar-logout-form button:hover,
+html[data-site-theme] body .profile-sidebar-actions .profile-icon-button:hover { filter: brightness(1.08); }
+html[data-site-theme] body .profile-sidebar-actions { box-sizing: border-box; align-items: center; gap: 6px; min-height: 34px; margin: 8px 10px 6px; padding: 0; }
+html[data-site-theme] body .profile-sidebar-actions .profile-logout-form { display: contents; margin: 0; }
+html[data-site-theme] body .profile-sidebar-actions .profile-logout-form button { background: linear-gradient(180deg, var(--theme-accent, #55b5e5), var(--theme-accent-strong, #176fa1)); }
+html[data-site-theme] body .profile-sidebar-actions .profile-dashboard-button { box-sizing: border-box; flex: 1 1 auto; min-width: 0; height: 34px; min-height: 34px; border: 1px solid var(--theme-border-strong, #79b9dd); border-radius: 8px; background: linear-gradient(180deg, var(--theme-accent, #55b5e5), var(--theme-accent-strong, #176fa1)); color: #fff; box-shadow: inset 0 1px 0 rgb(255 255 255 / 62%), 0 2px 4px rgb(22 59 92 / 20%); }
+html[data-site-theme] body.dashboard-page .status-panel { gap: 5px; margin: 6px 8px; padding: 6px; border: 1px solid var(--theme-border-strong); border-radius: 11px; background: color-mix(in srgb, var(--theme-panel) 84%, var(--theme-surface)); box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%), 0 2px 5px rgb(22 59 92 / 10%); }
+html[data-site-theme] body.dashboard-page .status-item { box-sizing: border-box; min-height: 34px; gap: 7px; padding: 4px 7px; border: 1px solid var(--theme-border); border-radius: 8px; background: linear-gradient(180deg, var(--theme-surface), color-mix(in srgb, var(--theme-soft) 56%, var(--theme-surface))); color: var(--theme-text); box-shadow: inset 0 1px 0 rgb(255 255 255 / 78%); }
+html[data-site-theme] body.dashboard-page .status-item + .status-item { border-top: 1px solid var(--theme-border); }
+html[data-site-theme] body.dashboard-page .status-text-item { border-color: var(--theme-accent-light); background: linear-gradient(180deg, var(--theme-surface), var(--theme-soft)); }
+html[data-site-theme] body.dashboard-page .status-text-item input { color: var(--theme-text); font-weight: 700; }
+html[data-site-theme] body.dashboard-page .status-text-item input::placeholder { color: var(--theme-muted); font-weight: 600; }
+html[data-site-theme] body.dashboard-page .status-item[data-current-music] img,
+html[data-site-theme] body.dashboard-page .status-item[data-current-game] img { border: 1px solid var(--theme-border-strong); border-radius: 5px; }
+html[data-site-theme] body.dashboard-page .status-item[data-current-music] p,
+html[data-site-theme] body.dashboard-page .status-item[data-current-game] p { color: var(--theme-accent-strong); font-weight: 700; }
+html[data-site-theme] body.dashboard-page .status-item[data-current-game] small { color: var(--theme-muted); font-weight: 600; }
+/* TEMP: hide notifications only while the appearance editor is open. See TODO.md. */
+html[data-site-theme] body.dashboard-page.is-editing-dashboard-appearance .dashboard > .notifications-panel { display: none !important; }
+
+/* Keep dashboard surfaces on their palette; older component rules supplied white backing blocks. */
+html[data-site-theme] body.dashboard-page .status-form,
+html[data-site-theme] body.dashboard-page .friends-panel,
+html[data-site-theme] body.dashboard-page .friends-list,
+html[data-site-theme] body.dashboard-page .dashboard-feed,
+html[data-site-theme] body.dashboard-page .post-composer { background: transparent; }
+html[data-site-theme] body.dashboard-page .status-panel {
+    background: color-mix(in srgb, var(--theme-panel) 84%, var(--theme-surface)) !important;
+}
+html[data-site-theme] body.dashboard-page .status-item {
+    background: linear-gradient(180deg, var(--theme-surface), color-mix(in srgb, var(--theme-soft) 56%, var(--theme-surface))) !important;
+    color: var(--theme-text);
+}
+html[data-site-theme] body.dashboard-page .status-text-item { background: linear-gradient(180deg, var(--theme-surface), var(--theme-soft)) !important; }
+html[data-site-theme] body.dashboard-page .friends-list .top-friend-link > span:last-child { background: transparent; }
+html[data-site-theme] body.dashboard-page .post-composer-box { background: var(--theme-surface); color: var(--theme-text); }
+
+/* Blue previously supplied this header's spacing only in its own theme. Keep
+   the same header footprint in every preset so the sidebar rows below it stay put. */
+html[data-site-theme] body.dashboard-page .dashboard-user-row {
+    box-sizing: border-box;
+    flex: 0 0 47px;
+    height: 47px;
+    min-height: 47px;
+    margin: 7px 7px 4px;
+    padding: 3px;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 10px;
+    background-color: var(--dashboard-user-header-color, var(--theme-page));
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--theme-surface) 24%, transparent), color-mix(in srgb, var(--theme-page) 12%, transparent)), var(--dashboard-user-header-image, var(--theme-user-header-image));
+    background-position: center, center 48%;
+    background-size: cover;
+}
+html[data-site-theme] body.dashboard-page .dashboard-feed { padding: 24px; }
+@media (min-width: 781px) {
+    html[data-site-theme] body.dashboard-page .dashboard-feed { padding-right: 324px; }
+}
+html[data-site-theme] body.dashboard-page .post-composer-box {
+    box-sizing: border-box;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 12px;
+}
+
+/* Theme presets only recolor controls; their established geometry stays fixed. */
+html[data-site-theme] body.dashboard-page .dashboard-composer-area .post-composer-expand,
+html[data-site-theme] body.dashboard-page .dashboard-composer-area .dashboard-search-toggle,
+html[data-site-theme] body.dashboard-page .sidebar-actions > a,
+html[data-site-theme] body.dashboard-page .sidebar-actions > button,
+html[data-site-theme] body.dashboard-page .dashboard-friend-pin-form button,
+html[data-site-theme] body.dashboard-page .status-item button {
+    box-sizing: border-box !important;
+    flex-shrink: 0 !important;
+}
+html[data-site-theme] body.dashboard-page .dashboard-composer-area .post-composer-expand,
+html[data-site-theme] body.dashboard-page .dashboard-composer-area .dashboard-search-toggle,
+html[data-site-theme] body.dashboard-page .sidebar-actions > a,
+html[data-site-theme] body.dashboard-page .sidebar-actions > button {
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+}
+html[data-site-theme] body.dashboard-page .dashboard-friend-pin-form button { width: 25px !important; min-width: 25px !important; max-width: 25px !important; height: 25px !important; min-height: 25px !important; max-height: 25px !important; }
+html[data-site-theme] body.dashboard-page .status-item button { width: 24px !important; min-width: 24px !important; max-width: 24px !important; height: 24px !important; min-height: 24px !important; max-height: 24px !important; }
+
+/* Midnight keeps outlines visible against navy without the bright white rims. */
+html[data-site-theme="midnight"] button:not(.notifications-toggle),
+html[data-site-theme="midnight"] .button {
+    border-color: color-mix(in srgb, var(--theme-accent-strong) 72%, var(--theme-border));
+    box-shadow: inset 0 1px 0 rgb(190 218 255 / 28%), inset 0 -2px 0 rgb(3 10 20 / 34%), 0 2px 4px rgb(3 10 20 / 38%);
+}
+html[data-site-theme="midnight"] body.dashboard-page .dashboard-user-row,
+html[data-site-theme="midnight"] body.dashboard-page .status-panel,
+html[data-site-theme="midnight"] body.dashboard-page .status-item,
+html[data-site-theme="midnight"] body.dashboard-page .dashboard-sidebar .friends-list .top-friend-link {
+    border-color: var(--theme-border-strong);
+    box-shadow: inset 0 1px 0 rgb(190 218 255 / 14%), 0 2px 5px rgb(3 10 20 / 32%);
+}
+html[data-site-theme] body .profile-bio-section.is-empty { box-sizing: border-box; position: relative; height: 30px; min-height: 30px; padding: 0 34px 0 0; }
+html[data-site-theme] body .profile-bio-section.is-empty .profile-bio-editor summary { top: 50%; right: 5px; width: 24px; height: 24px; border-radius: 6px; transform: translateY(-50%); }
+html[data-site-theme] body .profile-sidebar-actions .profile-icon-button:focus-visible,
+html[data-site-theme] body .dashboard-composer-area .dashboard-search-toggle:focus-visible,
+html[data-site-theme] body.dashboard-page .dashboard > .notifications-panel .notifications-toggle:focus-visible,
+html[data-site-theme] body .sidebar-actions a:focus-visible,
+html[data-site-theme] body .sidebar-actions button:focus-visible { outline: 2px solid var(--theme-text, #163b5c); outline-offset: 2px; }

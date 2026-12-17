@@ -36,6 +36,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Update `docs/profile-customization-map.md` where it no longer matches the implementation.
 - [x] Audit keyboard navigation, focus indicators, accessible names, contrast, and reduced-motion behavior; add site-wide focus rings and reduced-motion handling, expose focus on hidden profile appearance radios, and darken low-contrast labels and blue controls.
 - [ ] Review dashboard, profile, Messages, and Settings for consistent spacing and retro styling.
+- [ ] Revisit dashboard notification placement; the button is temporarily hidden only while the appearance editor is open (`assets/js/dashboard.js`, `assets/css/style.css`).
 
 ## 5. Reliability, setup, and performance
 

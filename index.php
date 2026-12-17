@@ -527,6 +527,16 @@ if ($isLoggedIn) {
     $userId = $dashboardUserId;
     $dashboardBackgroundSettings = readUserBackgroundSettings($conn, $userId);
     $dashboardBackground = resolveUserBackground($dashboardBackgroundSettings, 'dashboard_feed');
+    $dashboardUserHeaderBackground = resolveUserBackground($dashboardBackgroundSettings, 'profile_cover');
+    $dashboardUserHeaderStyle = '';
+    $dashboardUserHeaderColorAttribute = '';
+    if ($dashboardUserHeaderBackground['background_type'] === 'image' && $dashboardUserHeaderBackground['image_path'] !== USER_BACKGROUND_DEFAULT_IMAGE) {
+        $dashboardUserHeaderImage = htmlspecialchars((string) $dashboardUserHeaderBackground['image_path'], ENT_QUOTES, 'UTF-8');
+        $dashboardUserHeaderStyle = '--dashboard-user-header-image: url(&quot;' . $dashboardUserHeaderImage . '&quot;)';
+    } elseif ($dashboardUserHeaderBackground['background_type'] === 'color') {
+        $dashboardUserHeaderStyle = '--dashboard-user-header-image: none; --dashboard-user-header-color: ' . htmlspecialchars((string) $dashboardUserHeaderBackground['color_value'], ENT_QUOTES, 'UTF-8');
+        $dashboardUserHeaderColorAttribute = ' data-user-header-color="true"';
+    }
     $dashboardBackgroundColor = $dashboardBackground['color_value'];
     $dashboardBackgroundType = $dashboardBackground['background_type'] === 'image' ? 'image' : 'color';
     $dashboardBackgroundImageUrl = $dashboardBackground['image_path'] ?? '';
@@ -650,6 +660,7 @@ if ($isLoggedIn) {
     <script src="assets/js/mini-chat-resize.js?v=<?= filemtime(__DIR__ . '/assets/js/mini-chat-resize.js') ?>" defer></script>
     <script src="assets/js/message-popup.js?v=<?= filemtime(__DIR__ . '/assets/js/message-popup.js') ?>" defer></script>
     <script src="assets/js/friend-badges.js?v=<?= filemtime(__DIR__ . '/assets/js/friend-badges.js') ?>" defer></script>
+    <script src="assets/js/profile-sidebar-navigation.js?v=<?= filemtime(__DIR__ . '/assets/js/profile-sidebar-navigation.js') ?>" defer></script>
     <?php if ($isLoggedIn): ?><script src="assets/js/posts.js?v=<?= filemtime(__DIR__ . '/assets/js/posts.js') ?>" defer></script><?php endif; ?>
 </head>
 <body<?= $isLoggedIn ? ' class="dashboard-page" data-activity-endpoint="activity-ping.php" data-security-csrf="' . htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') . '" data-spotify-activity-endpoint="spotify-activity.php" data-steam-activity-endpoint="steam-activity.php" data-status-visibility-endpoint="status-visibility.php" data-status-visibility-csrf="' . htmlspecialchars($dashboardStatusVisibilityCsrf, ENT_QUOTES, 'UTF-8') . '" data-post-actions-endpoint="post-actions.php" data-post-updates-endpoint="post-updates.php" data-post-csrf="' . htmlspecialchars($dashboardPostCsrf, ENT_QUOTES, 'UTF-8') . '" data-post-context="dashboard" data-notifications-endpoint="notifications.php" data-notifications-csrf="' . htmlspecialchars($dashboardNotificationsCsrf, ENT_QUOTES, 'UTF-8') . '"' : ' class="public-landing-page"' ?>>
@@ -660,13 +671,13 @@ if ($isLoggedIn) {
         $dashboardAvatar ??= '';
         ?>
         <main class="dashboard" aria-label="NexusSpace dashboard">
-            <span class="dashboard-main-background" style="background-color: <?= htmlspecialchars($dashboardBackgroundColor, ENT_QUOTES, 'UTF-8') ?>" data-dashboard-background aria-hidden="true">
+            <span class="dashboard-main-background"<?= strtolower($dashboardBackgroundColor) !== USER_BACKGROUND_DEFAULTS['dashboard_feed'] ? ' style="background-color: ' . htmlspecialchars($dashboardBackgroundColor, ENT_QUOTES, 'UTF-8') . '"' : '' ?> data-dashboard-background aria-hidden="true">
                 <span class="dashboard-background-surface" data-dashboard-background-surface<?= $dashboardBackgroundType === 'image' && $dashboardBackgroundImageUrl !== '' ? '' : ' hidden' ?> style="filter: blur(<?= $dashboardBackgroundBlur ?>px)<?php if ($dashboardBackgroundType === 'image' && $dashboardBackgroundFit === 'tile' && $dashboardBackgroundImageUrl !== ''): ?>; background-image: url(&quot;<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>&quot;); background-repeat: repeat; background-size: auto<?php endif; ?>">
                     <img src="<?= htmlspecialchars($dashboardBackgroundImageUrl, ENT_QUOTES, 'UTF-8') ?>" alt="" data-dashboard-background-preview style="object-fit: <?= $dashboardBackgroundFit === 'contain' ? 'contain' : 'cover' ?>; object-position: <?= $dashboardBackgroundPositionX ?>% <?= $dashboardBackgroundPositionY ?>%; transform: scale(<?= $dashboardBackgroundZoom ?>); transform-origin: <?= $dashboardBackgroundPositionX ?>% <?= $dashboardBackgroundPositionY ?>%"<?= $dashboardBackgroundFit === 'tile' ? ' hidden' : '' ?>>
                 </span>
             </span>
             <aside class="dashboard-sidebar">
-                <div class="dashboard-user-row">
+                <div class="dashboard-user-row"<?= $dashboardUserHeaderColorAttribute ?><?= $dashboardUserHeaderStyle !== '' ? ' style="' . $dashboardUserHeaderStyle . '"' : '' ?>>
                     <a class="dashboard-user" href="pages/profile.php">
                         <span class="dashboard-avatar" aria-hidden="true">
                             <span class="mini-avatar"><span><?= $initial ?></span><?php if ($dashboardAvatar !== ''): ?><img src="<?= $dashboardAvatar ?>" alt=""><?php endif; ?></span>
@@ -674,49 +685,6 @@ if ($isLoggedIn) {
                         </span>
                         <span>@<?= $username ?></span>
                     </a>
-                    <section class="notifications-panel is-collapsed" data-notifications>
-                        <div class="notifications-heading">
-                            <button class="notifications-toggle" type="button" aria-expanded="false" aria-controls="notifications-list" aria-label="Notifications">
-                                <img class="notification-bell-icon" src="assets/images/notification-bell.png" data-notification-bell data-default-src="assets/images/notification-bell.png" data-unread-src="assets/images/notification-bell-unread.png" alt="" aria-hidden="true">
-                                <span class="notification-badge" data-notification-badge hidden>0</span>
-                            </button>
-                        </div>
-                        <div class="notifications-popover">
-                            <div class="notifications-toolbar">
-                                <label for="notification-filter">Filter:</label>
-                                <select id="notification-filter" data-notification-filter aria-label="Filter notifications">
-                                    <option value="all">All</option>
-                                    <option value="comments">Comments</option>
-                                    <option value="replies">Replies</option>
-                                    <option value="pins">Pins</option>
-                                    <option value="messages">Messages</option>
-                                    <option value="friends">Friends</option>
-                                </select>
-                                <span class="notifications-unread-count" data-notification-count aria-label="0 unread notifications" hidden>0</span>
-                            </div>
-                            <div class="notifications-list" id="notifications-list" data-notifications-list tabindex="0" role="region" aria-label="Notifications">
-                                <div data-notifications-feed></div>
-                            </div>
-                            <button class="notifications-read-all" type="button" data-read-all-notifications>Read all</button>
-                            <div class="message-popup" data-message-popup hidden>
-                                <button type="button" data-message-popup-open aria-label="Open message"></button>
-                                <button type="button" data-message-popup-dismiss aria-label="Dismiss message popup">&times;</button>
-                                <span class="sr-only" data-message-popup-announcement role="status" aria-live="polite"></span>
-                            </div>
-                        </div>
-                    </section>
-                    <button class="dashboard-search-toggle" type="button" aria-label="Search for users" title="Search for users" aria-expanded="false" aria-controls="dashboard-user-search" data-dashboard-search-toggle>
-                        <img class="dashboard-search-icon-placeholder" src="assets/images/user-search-icon.png" alt="" aria-hidden="true">
-                    </button>
-                    <form class="user-search dashboard-user-search-popover" id="dashboard-user-search" role="search" action="pages/search.php" method="get" data-live-user-search hidden>
-                        <label class="sr-only" for="user-search">Search for users</label>
-                        <input id="user-search" name="q" type="search" placeholder="Find users" maxlength="50" autocomplete="off" aria-controls="live-user-results" required>
-                        <button type="submit">Search</button>
-                        <div class="live-user-results" id="live-user-results" hidden>
-                            <p data-search-status role="status" aria-live="polite"></p>
-                            <ul class="search-results" data-search-matches></ul>
-                        </div>
-                    </form>
                 </div>
 
                 <form class="status-form" method="post">
@@ -793,14 +761,40 @@ if ($isLoggedIn) {
                 </section>
 
                 <nav class="sidebar-actions" aria-label="Account actions">
+                    <form class="sidebar-logout-form" method="post" action="logout.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>"><button type="submit" aria-label="Log out" title="Log out"><span class="sidebar-action-icon" aria-hidden="true">&#10162;</span></button></form>
                     <a class="settings-link" href="pages/settings.php" aria-label="Settings" title="Settings"><span class="sidebar-action-icon" aria-hidden="true">&#9881;</span></a>
                     <button type="button" data-dashboard-appearance-toggle aria-controls="dashboard-appearance-panel" aria-expanded="false" aria-label="Appearance" title="Appearance"><span class="sidebar-action-icon" aria-hidden="true">&#9998;</span></button>
+                    <a class="settings-link" href="pages/profile.php" aria-label="Back to previous page" title="Back" data-history-back><span class="sidebar-action-icon" aria-hidden="true">&#8592;</span></a>
                     <?php if ($isPostModerator): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Post moderation" title="Post moderation"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php elseif ($removedPostCount > 0): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Removed posts" title="Removed posts"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php endif; ?>
-                    <form class="sidebar-logout-form" method="post" action="logout.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>"><button type="submit" aria-label="Log out" title="Log out"><span class="sidebar-action-icon" aria-hidden="true">&#10162;</span></button></form>
                 </nav>
             </aside>
 
+            <section class="notifications-panel is-collapsed" data-notifications>
+                <div class="notifications-heading">
+                    <button class="notifications-toggle" type="button" aria-expanded="false" aria-controls="notifications-list" aria-label="Notifications">
+                        <img class="notification-bell-icon" src="assets/images/notification-bell.png" data-notification-bell data-default-src="assets/images/notification-bell.png" data-unread-src="assets/images/notification-bell-unread.png" alt="" aria-hidden="true">
+                        <span class="notification-badge" data-notification-badge hidden>0</span>
+                    </button>
+                </div>
+                <div class="notifications-popover">
+                    <div class="notifications-toolbar">
+                        <label for="notification-filter">Filter:</label>
+                        <select id="notification-filter" data-notification-filter aria-label="Filter notifications">
+                            <option value="all">All</option><option value="comments">Comments</option><option value="replies">Replies</option><option value="pins">Pins</option><option value="messages">Messages</option><option value="friends">Friends</option>
+                        </select>
+                        <span class="notifications-unread-count" data-notification-count aria-label="0 unread notifications" hidden>0</span>
+                    </div>
+                    <div class="notifications-list" id="notifications-list" data-notifications-list tabindex="0" role="region" aria-label="Notifications"><div data-notifications-feed></div></div>
+                    <button class="notifications-read-all" type="button" data-read-all-notifications>Read all</button>
+                    <div class="message-popup" data-message-popup hidden>
+                        <button type="button" data-message-popup-open aria-label="Open message"></button><button type="button" data-message-popup-dismiss aria-label="Dismiss message popup">&times;</button>
+                        <span class="sr-only" data-message-popup-announcement role="status" aria-live="polite"></span>
+                    </div>
+                </div>
+            </section>
+
             <section class="dashboard-feed" aria-label="Post feed">
+                <div class="dashboard-composer-area">
                 <form class="post-composer" method="post" enctype="multipart/form-data" data-post-composer>
                     <input type="hidden" name="action" value="create_post">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardPostCsrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -815,6 +809,12 @@ if ($isLoggedIn) {
                     <div class="post-upload-state" data-post-upload-state hidden><progress max="100" value="0" data-post-upload-progress></progress><span data-post-upload-status role="status"></span></div>
                     <?php if ($postError): ?><p class="post-error" role="alert"><?= htmlspecialchars($postError, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
                 </form>
+                    <button class="dashboard-search-toggle" type="button" aria-label="Search for users" title="Search for users" aria-expanded="false" aria-controls="dashboard-user-search" data-dashboard-search-toggle><img class="dashboard-search-icon-placeholder" src="assets/images/user-search-icon.png" alt="" aria-hidden="true"></button>
+                    <form class="user-search dashboard-user-search-popover" id="dashboard-user-search" role="search" action="pages/search.php" method="get" data-live-user-search hidden>
+                        <label class="sr-only" for="user-search">Search for users</label><input id="user-search" name="q" type="search" placeholder="Find users" maxlength="50" autocomplete="off" aria-controls="live-user-results" required><button type="submit">Search</button>
+                        <div class="live-user-results" id="live-user-results" hidden><p data-search-status role="status" aria-live="polite"></p><ul class="search-results" data-search-matches></ul></div>
+                    </form>
+                </div>
                 <p class="post-action-lock-hint" data-post-action-lock-status role="status" hidden></p>
                 <p class="post-empty" data-post-empty<?= $posts ? ' hidden' : '' ?>>No posts yet.</p>
                 <div class="post-list" data-post-list>

@@ -32,9 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeWallpaperPanel = () => {
         const wallpaperPanel = document.querySelector('[data-profile-appearance-panel]');
-        const wallpaperToggle = document.querySelector('[data-profile-appearance-toggle]');
         if (wallpaperPanel) wallpaperPanel.hidden = true;
-        if (wallpaperToggle) wallpaperToggle.setAttribute('aria-expanded', 'false');
+        document.querySelectorAll('[data-profile-appearance-toggle]').forEach((wallpaperToggle) => wallpaperToggle.setAttribute('aria-expanded', 'false'));
         document.body.classList.remove('is-profile-appearance-open');
     };
     const setOpen = (open) => {

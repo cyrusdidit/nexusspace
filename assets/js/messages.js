@@ -65,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
             backgroundVisual.style.backgroundSize = fit === 'tile' ? 'auto' : fit;
             backgroundVisual.style.backgroundRepeat = fit === 'tile' ? 'repeat' : 'no-repeat';
             backgroundVisual.style.filter = `blur(${blur}px)`;
+            backgroundVisual.dataset.defaultWallpaper = String(type === 'image' && imageUrl.endsWith('assets/images/y2k-sky-water.png'));
         }
         if (backgroundValue) backgroundValue.value = color.toUpperCase();
         if (imageBlurValue) imageBlurValue.value = `${blur}px`;

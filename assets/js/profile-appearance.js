@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const toggle = document.querySelector('[data-profile-appearance-toggle]');
+    const toggles = [...document.querySelectorAll('[data-profile-appearance-toggle]')];
+    let activeToggle = toggles[0] || null;
     const panel = document.querySelector('[data-profile-appearance-panel]');
     const close = document.querySelector('[data-profile-appearance-close]');
     const wallpaper = document.querySelector('[data-profile-wallpaper]');
@@ -34,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let previewImageUrl = '';
     let initialWallpaperState = null;
     let hasUnsavedWallpaperPreview = false;
-    if (!toggle || !panel || !close) return;
+    if (!toggles.length || !panel || !close) return;
 
     const beginWallpaperPreview = (mode) => {
         hasUnsavedWallpaperPreview = true;
@@ -65,20 +66,23 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         document.body.classList.toggle('is-profile-appearance-open', open);
         panel.hidden = !open;
-        toggle.setAttribute('aria-expanded', String(open));
+        toggles.forEach((toggle) => toggle.setAttribute('aria-expanded', String(open)));
         if (open) close.focus();
         else endWallpaperPreview();
     };
 
-    toggle.addEventListener('click', () => setOpen(panel.hidden));
+    toggles.forEach((toggle) => toggle.addEventListener('click', () => {
+        activeToggle = toggle;
+        setOpen(panel.hidden);
+    }));
     close.addEventListener('click', () => {
         setOpen(false);
-        toggle.focus();
+        activeToggle?.focus();
     });
     document.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || panel.hidden || cropDialog?.open || resetDialog?.open) return;
         setOpen(false);
-        toggle.focus();
+        activeToggle?.focus();
     });
 
     color?.addEventListener('input', () => {

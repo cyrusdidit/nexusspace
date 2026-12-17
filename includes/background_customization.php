@@ -6,6 +6,7 @@ require_once __DIR__ . '/rate_limit.php';
 
 const USER_BACKGROUND_REGIONS = ['messages', 'profile_cover', 'profile_posts', 'dashboard_feed'];
 const USER_BACKGROUND_IMAGE_FITS = ['cover', 'contain', 'tile'];
+const USER_BACKGROUND_DEFAULT_IMAGE = 'assets/images/y2k-sky-water.png';
 const USER_BACKGROUND_DEFAULTS = [
     'messages' => '#f6fcff',
     'profile_cover' => '#238bc5',
@@ -19,9 +20,9 @@ function defaultUserBackgroundSettings(): array
     foreach (USER_BACKGROUND_REGIONS as $region) {
         $settings[$region] = [
             'region' => $region,
-            'background_type' => 'color',
+            'background_type' => 'image',
             'color_value' => USER_BACKGROUND_DEFAULTS[$region],
-            'image_path' => null,
+            'image_path' => USER_BACKGROUND_DEFAULT_IMAGE,
             'image_fit' => 'cover',
             'image_blur' => 0,
             'image_position_x' => 50.0,
@@ -45,11 +46,22 @@ function readUserBackgroundSettings(mysqli $conn, int $userId): array
     foreach ($rows as $row) {
         $region = $row['region'];
         if (!in_array($region, USER_BACKGROUND_REGIONS, true)) continue;
+        $backgroundType = in_array($row['background_type'], ['color', 'image', 'linked'], true) ? $row['background_type'] : 'color';
+        $colorValue = preg_match('/^#[0-9a-f]{6}$/i', $row['color_value'] ?? '') ? strtolower($row['color_value']) : USER_BACKGROUND_DEFAULTS[$region];
+        $imagePath = is_string($row['image_path']) && ($row['image_path'] === USER_BACKGROUND_DEFAULT_IMAGE || preg_match('~^uploads/backgrounds/[a-z0-9._-]+$~i', $row['image_path'])) ? $row['image_path'] : null;
+
+        // Earlier installs stored the plain palette color as a row. Treat that
+        // untouched value as the new default wallpaper without overwriting real
+        // custom colors, uploaded images, or linked regions.
+        if ($backgroundType === 'color' && $imagePath === null && $colorValue === USER_BACKGROUND_DEFAULTS[$region]) {
+            $backgroundType = 'image';
+            $imagePath = USER_BACKGROUND_DEFAULT_IMAGE;
+        }
         $settings[$region] = [
             'region' => $region,
-            'background_type' => in_array($row['background_type'], ['color', 'image', 'linked'], true) ? $row['background_type'] : 'color',
-            'color_value' => preg_match('/^#[0-9a-f]{6}$/i', $row['color_value'] ?? '') ? strtolower($row['color_value']) : USER_BACKGROUND_DEFAULTS[$region],
-            'image_path' => is_string($row['image_path']) && preg_match('~^uploads/backgrounds/[a-z0-9._-]+$~i', $row['image_path']) ? $row['image_path'] : null,
+            'background_type' => $backgroundType,
+            'color_value' => $colorValue,
+            'image_path' => $imagePath,
             'image_fit' => in_array($row['image_fit'], USER_BACKGROUND_IMAGE_FITS, true) ? $row['image_fit'] : 'cover',
             'image_blur' => min(20, max(0, (int) $row['image_blur'])),
             'image_position_x' => min(100, max(0, (float) $row['image_position_x'])),
@@ -66,7 +78,7 @@ function saveUserBackgroundSetting(mysqli $conn, int $userId, string $region, st
     if (!in_array($region, USER_BACKGROUND_REGIONS, true)) throw new InvalidArgumentException('Unknown background region.');
     if (!in_array($type, ['color', 'image', 'linked'], true)) throw new InvalidArgumentException('Unknown background type.');
     if ($color !== null && !preg_match('/^#[0-9a-f]{6}$/i', $color)) throw new InvalidArgumentException('Invalid background color.');
-    if ($imagePath !== null && !preg_match('~^uploads/backgrounds/[a-z0-9._-]+$~i', $imagePath)) throw new InvalidArgumentException('Invalid background image path.');
+    if ($imagePath !== null && $imagePath !== USER_BACKGROUND_DEFAULT_IMAGE && !preg_match('~^uploads/backgrounds/[a-z0-9._-]+$~i', $imagePath)) throw new InvalidArgumentException('Invalid background image path.');
     if ($type === 'color' && $color === null) throw new InvalidArgumentException('Invalid background color.');
     if ($type === 'image' && $imagePath === null) throw new InvalidArgumentException('Invalid background image path.');
     if (!in_array($imageFit, USER_BACKGROUND_IMAGE_FITS, true)) throw new InvalidArgumentException('Invalid background image fit.');
@@ -132,6 +144,7 @@ function deleteUserBackgroundImage(?string $imagePath, int $userId): void
 function duplicateUserBackgroundImage(?string $imagePath, int $userId): ?string
 {
     if ($imagePath === null) return null;
+    if ($imagePath === USER_BACKGROUND_DEFAULT_IMAGE) return USER_BACKGROUND_DEFAULT_IMAGE;
     $filename = basename($imagePath);
     if (!preg_match('/^background-' . preg_quote((string) $userId, '/') . '-[a-f0-9]{16}\.(jpg|png|webp|gif)$/', $filename, $matches)) {
         throw new InvalidArgumentException('The source background image is invalid.');

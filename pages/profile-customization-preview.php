@@ -128,7 +128,7 @@ ob_start();
     <aside class="top-eight-friend-picker" data-profile-style="top-eight.picker"><div data-profile-style="top-eight.picker-header"><strong>Friends</strong><button type="button" data-profile-style="top-eight.search-control">&#128269;</button></div><input placeholder="Find a friend" data-profile-style="top-eight.search-field"><ul><li data-profile-style="top-eight.pool-item">Friend preview <button type="button" data-profile-style="top-eight.add-control">&#10003;</button></li></ul></aside>
     <div data-profile-style="top-eight.save-controls"><button type="button">&times;</button><button type="button">&#10003;</button></div>
 </section>
-<nav class="profile-sidebar-actions" data-profile-style="sidebar-nav.container"><button type="button" data-profile-style="sidebar-nav.settings-control">&#9881;</button><button type="button" data-profile-style="sidebar-nav.dashboard-control">&larr; Dashboard</button></nav>
+<nav class="profile-sidebar-actions" data-profile-style="sidebar-nav.container"><button type="button" data-profile-style="sidebar-nav.logout-control" aria-label="Log out">&#10162;</button><button type="button" data-profile-style="sidebar-nav.settings-control" aria-label="Settings">&#9881;</button><button type="button" data-profile-style="sidebar-nav.appearance-control" aria-label="Editing">&#9998;</button><button type="button" data-profile-style="sidebar-nav.back-control" aria-label="Back">&#8592;</button></nav>
 <?php
 $topEight = ob_get_clean();
 

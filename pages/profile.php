@@ -895,7 +895,7 @@ if ($isOwnProfile) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= htmlspecialchars($profileDisplayName, ENT_QUOTES, 'UTF-8') ?> · NexusSpace</title>
+    <title><?= htmlspecialchars($profileDisplayName, ENT_QUOTES, 'UTF-8') ?> &middot; NexusSpace</title>
     <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
     <?php if ($profileSimpleCss !== ''): ?><style data-profile-simple-css><?= str_replace('</style', '<\/style', $profileSimpleCss) ?></style><?php endif; ?>
@@ -905,6 +905,7 @@ if ($isOwnProfile) {
     <script src="../assets/js/profile-friends.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-friends.js') ?>" defer></script>
     <script src="../assets/js/profile-top-eight.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-top-eight.js') ?>" defer></script>
     <script src="../assets/js/profile-username-copy.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-username-copy.js') ?>" defer></script>
+    <script src="../assets/js/profile-sidebar-navigation.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-sidebar-navigation.js') ?>" defer></script>
     <script src="../assets/js/profile-social-activity.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-social-activity.js') ?>" defer></script>
     <script src="../assets/js/profile-wallpaper-scroll.js?v=<?= filemtime(__DIR__ . '/../assets/js/profile-wallpaper-scroll.js') ?>" defer></script>
     <script src="../assets/js/spotify-profile-song.js?v=<?= filemtime(__DIR__ . '/../assets/js/spotify-profile-song.js') ?>" defer></script>
@@ -964,7 +965,7 @@ if ($isOwnProfile) {
             <?php if ($isOwnProfile): ?><form class="profile-inline-status" method="post" action="profile.php?id=<?= $userId ?>" data-profile-style="status.container" data-inline-status-form><input type="hidden" name="action" value="update_status"><input type="hidden" name="token" value="<?= htmlspecialchars($_SESSION['profile_edit_token'], ENT_QUOTES, 'UTF-8') ?>"><label class="sr-only" for="profile-status-input">Status</label><input id="profile-status-input" name="status" type="text" maxlength="40" autocomplete="off" placeholder="Write a status" value="<?= htmlspecialchars($statusDraft, ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($statusDraft, ENT_QUOTES, 'UTF-8') ?>" data-profile-style="status.editor" data-profile-written-status data-profile-status-input><button class="status-edit-pencil" type="button" aria-label="Edit status" title="Edit status" data-profile-style="status.edit-control" data-status-edit-pencil>&#9998;</button><?php if ($statusError !== ''): ?><p class="post-error" role="alert" data-profile-style="status.error"><?= htmlspecialchars($statusError, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?></form><?php else: ?><div class="profile-written-status-wrap" data-profile-style="status.container"><p class="profile-written-status" title="<?= $profileWrittenStatusVisible ? htmlspecialchars(trim((string) ($user['status_text'] ?? '')), ENT_QUOTES, 'UTF-8') : '' ?>" data-profile-style="status.text" data-profile-written-status<?= $profileWrittenStatusVisible && trim((string) ($user['status_text'] ?? '')) !== '' ? '' : ' hidden' ?>><?= $profileWrittenStatusVisible ? htmlspecialchars(trim((string) ($user['status_text'] ?? '')), ENT_QUOTES, 'UTF-8') : '' ?></p></div><?php endif; ?>
             <section class="profile-sidebar-activity" data-profile-style="activity.container" aria-label="Current activity" data-spotify-like-endpoint="../spotify-like-track.php" data-spotify-action-token="<?= htmlspecialchars($_SESSION['spotify_action_token'], ENT_QUOTES, 'UTF-8') ?>">
                 <div class="profile-sidebar-activity-row profile-sidebar-music-row" data-profile-style="activity.spotify-row" data-profile-music-row<?= $profileMusic ? '' : ' hidden' ?>>
-                    <a class="profile-sidebar-activity-main" data-profile-style="activity.spotify-link" href="<?= htmlspecialchars($profileMusic['url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" title="<?= $profileMusic ? htmlspecialchars($profileMusic['name'] . ' • ' . $profileMusic['artist'], ENT_QUOTES, 'UTF-8') : '' ?>" data-profile-music-link>
+                    <a class="profile-sidebar-activity-main" data-profile-style="activity.spotify-link" href="<?= htmlspecialchars($profileMusic['url'] ?? '', ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener" title="<?= $profileMusic ? htmlspecialchars($profileMusic['name'] . ' - ' . $profileMusic['artist'], ENT_QUOTES, 'UTF-8') : '' ?>" data-profile-music-link>
                         <img class="profile-sidebar-activity-art" data-profile-style="activity.art" src="<?= htmlspecialchars($profileMusic['image'] ?? '', ENT_QUOTES, 'UTF-8') ?>" alt="" data-profile-music-image<?= !empty($profileMusic['image']) ? '' : ' hidden' ?>>
                         <span class="profile-sidebar-activity-copy" data-profile-style="activity.copy"><strong data-profile-style="activity.title" data-profile-music-name><?= $profileMusic ? htmlspecialchars($profileMusic['name'], ENT_QUOTES, 'UTF-8') : '' ?></strong><span aria-hidden="true"> &bull; </span><span data-profile-style="activity.detail" data-profile-music-artist><?= $profileMusic ? htmlspecialchars($profileMusic['artist'], ENT_QUOTES, 'UTF-8') : '' ?></span></span>
                     </a>
@@ -999,8 +1000,10 @@ if ($isOwnProfile) {
             <?php endif; ?>
         </section>
         <?php $profileHeaderFragment = ob_get_clean(); ob_start(); ?>
-        <section class="profile-bio-section" data-profile-style="bio.container" aria-label="Bio">
-            <p class="profile-bio" data-profile-style="bio.text"><?= trim($user['bio'] ?? '') !== '' ? htmlspecialchars($user['bio'], ENT_QUOTES, 'UTF-8') : ($isOwnProfile ? 'Create your own bio!' : '') ?></p>
+        <?php $profileBioIsEmpty = trim((string) ($user['bio'] ?? '')) === ''; ?>
+        <?php if (!$profileBioIsEmpty || $isOwnProfile): ?>
+        <section class="profile-bio-section<?= $profileBioIsEmpty ? ' is-empty' : '' ?>" data-profile-style="bio.container" aria-label="Bio">
+            <p class="profile-bio" data-profile-style="bio.text"><?= $profileBioIsEmpty ? '' : htmlspecialchars($user['bio'], ENT_QUOTES, 'UTF-8') ?></p>
             <?php if ($isOwnProfile): ?>
                 <details class="profile-bio-editor" data-profile-style="bio.editor"<?= $bioError ? ' open' : '' ?>>
                     <summary aria-label="Edit bio" title="Edit bio" data-profile-style="bio.edit-control">&#9998;</summary>
@@ -1015,6 +1018,7 @@ if ($isOwnProfile) {
                 </details>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
         <?php $profileBioFragment = ob_get_clean(); ob_start(); ?>
         <form class="profile-top-eight" data-profile-style="top-eight.container" method="post" action="profile.php?id=<?= $userId ?>" aria-labelledby="profile-top-eight-heading" data-top-eight-form data-profile-id="<?= $userId ?>">
             <input type="hidden" name="action" value="update_top_eight">
@@ -1022,7 +1026,7 @@ if ($isOwnProfile) {
             <span data-top-eight-inputs></span>
             <div class="panel-heading" data-profile-style="top-eight.header">
                 <h2 class="friends-link" id="profile-top-eight-heading" data-profile-style="top-eight.heading" data-fit-top-eight-heading><?= $isOwnProfile ? 'My top 8 friends' : htmlspecialchars($profileDisplayName, ENT_QUOTES, 'UTF-8') . "'s top 8 friends" ?></h2>
-                <?php if ($isOwnProfile): ?><button class="friends-reorder" type="button" aria-label="Reorder Top 8 friends" title="Reorder Top 8 friends" data-profile-style="top-eight.reorder-control" data-top-eight-edit><img src="../assets/images/arrows.png" alt=""></button><?php endif; ?>
+                <?php if ($isOwnProfile): ?><button class="friends-reorder" type="button" aria-label="Reorder Top 8 friends" title="Reorder Top 8 friends" data-profile-style="top-eight.reorder-control" data-top-eight-edit><span aria-hidden="true">&#8597;</span></button><?php endif; ?>
             </div>
             <ol class="friends-list" data-profile-style="top-eight.list" data-top-eight-list>
                 <?php foreach ($topFriends as $friend): ?>
@@ -1074,8 +1078,13 @@ if ($isOwnProfile) {
         </form>
         <?php $profileTopEightFragment = ob_get_clean(); ob_start(); ?>
         <nav class="profile-sidebar-actions" data-profile-style="sidebar-nav.container" aria-label="Profile actions">
+            <form class="profile-logout-form" method="post" action="../logout.php">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(securityCsrfToken(), ENT_QUOTES, 'UTF-8') ?>">
+                <button class="profile-icon-button" data-profile-style="sidebar-nav.logout-control" type="submit" aria-label="Log out" title="Log out">&#10162;</button>
+            </form>
             <a class="profile-icon-button" data-profile-style="sidebar-nav.settings-control" href="settings.php" aria-label="Settings" title="Settings">&#9881;</a>
-            <a class="profile-dashboard-button" data-profile-style="sidebar-nav.dashboard-control" href="../index.php" aria-label="Back to dashboard" title="Back to dashboard"><span aria-hidden="true">&larr;</span><span>Dashboard</span></a>
+            <?php if ($isOwnProfile): ?><button class="profile-icon-button" data-profile-style="sidebar-nav.appearance-control" type="button" aria-label="Profile appearance" title="Profile appearance" aria-controls="profile-appearance-panel" aria-expanded="false" data-profile-appearance-toggle>&#9998;</button><?php endif; ?>
+            <a class="profile-icon-button" data-profile-style="sidebar-nav.back-control" href="../index.php" aria-label="Back to previous page" title="Back" data-history-back>&#8592;</a>
         </nav>
         <?php if ($friendError !== ''): ?>
             <p class="error-box" role="alert"><?= htmlspecialchars($friendError, ENT_QUOTES, 'UTF-8') ?></p>
