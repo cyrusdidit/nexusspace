@@ -1,5 +1,8 @@
 {
   "dependencies": {
     "@funktechno/sqlsimpleparser": "^0.1.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
   }
 }

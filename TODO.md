@@ -38,6 +38,7 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 - [x] Audit keyboard navigation, focus indicators, accessible names, contrast, and reduced-motion behavior; add site-wide focus rings and reduced-motion handling, expose focus on hidden profile appearance radios, and darken low-contrast labels and blue controls.
 - [ ] Review dashboard, profile, Messages, and Settings for consistent spacing and retro styling.
 - [ ] Revisit dashboard notification placement; the button is temporarily hidden only while the appearance editor is open (`assets/js/dashboard.js`, `assets/css/style.css`).
+- [ ] Responsīvs dizains — review and adjust Dashboard, Profile, Messages, and Settings for mobile and tablet layouts.
 
 ## 5. Reliability, setup, and performance
 
@@ -64,9 +65,12 @@ unchecked audit items are work to verify, not confirmed vulnerabilities.
 
 ## 7. User feedback (translated)
 
+- [ ] Give the admin side of NexusSpace more focused development time; review current admin workflows and prioritize the management and moderation tools that are still missing.
 
 ## Suggested next task
 
 Review the report-only Content Security Policy in a browser on the dashboard, profile,
 and Messages pages, then verify the hosted HTTP-to-HTTPS redirect and production
 server configuration before deployment.
+
+
