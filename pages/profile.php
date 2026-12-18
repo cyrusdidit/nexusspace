@@ -896,6 +896,7 @@ if ($isOwnProfile) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="../assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/../assets/images/nexusspace-favicon.png') ?>">
     <title><?= htmlspecialchars($profileDisplayName, ENT_QUOTES, 'UTF-8') ?> &middot; NexusSpace</title>
     <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
@@ -1085,7 +1086,7 @@ if ($isOwnProfile) {
             </form>
             <a class="profile-icon-button" data-profile-style="sidebar-nav.settings-control" href="settings.php" aria-label="Settings" title="Settings">&#9881;</a>
             <?php if ($isOwnProfile): ?><button class="profile-icon-button" data-profile-style="sidebar-nav.appearance-control" type="button" aria-label="Profile appearance" title="Profile appearance" aria-controls="profile-appearance-panel" aria-expanded="false" data-profile-appearance-toggle>&#9998;</button><?php endif; ?>
-            <a class="profile-icon-button" data-profile-style="sidebar-nav.back-control" href="../index.php" aria-label="Back to dashboard" title="Back to dashboard">&#8592;</a>
+            <a class="profile-icon-button profile-home-link" data-profile-style="sidebar-nav.back-control" href="../index.php" aria-label="Home" title="Home"><img src="../assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/../assets/images/nexusspace-favicon.png') ?>" alt="" width="24" height="24"></a>
         </nav>
         <?php if ($friendError !== ''): ?>
             <p class="error-box" role="alert"><?= htmlspecialchars($friendError, ENT_QUOTES, 'UTF-8') ?></p>

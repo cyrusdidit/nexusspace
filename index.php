@@ -709,6 +709,7 @@ if ($isLoggedIn) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/assets/images/nexusspace-favicon.png') ?>">
     <title>NexusSpace</title>
     <script src="assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . '/assets/css/style.css') ?>">
@@ -837,7 +838,7 @@ if ($isLoggedIn) {
                     <form class="sidebar-logout-form" method="post" action="logout.php"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars($dashboardSecurityCsrf, ENT_QUOTES, 'UTF-8') ?>"><button type="submit" aria-label="Log out" title="Log out"><span class="sidebar-action-icon" aria-hidden="true">&#10162;</span></button></form>
                     <a class="settings-link" href="pages/settings.php" aria-label="Settings" title="Settings"><span class="sidebar-action-icon" aria-hidden="true">&#9881;</span></a>
                     <button type="button" data-dashboard-appearance-toggle aria-controls="dashboard-appearance-panel" aria-expanded="false" aria-label="Appearance" title="Appearance"><span class="sidebar-action-icon" aria-hidden="true">&#9998;</span></button>
-                    <a class="settings-link" href="pages/profile.php" aria-label="Back to previous page" title="Back" data-history-back><span class="sidebar-action-icon" aria-hidden="true">&#8592;</span></a>
+                    <a class="settings-link dashboard-home-link" href="index.php" aria-label="Home" title="Home"><img src="assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/assets/images/nexusspace-favicon.png') ?>" alt="" width="24" height="24"></a>
                     <?php if ($isPostModerator): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Post moderation" title="Post moderation"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php elseif ($removedPostCount > 0): ?><a class="moderation-link" href="pages/post-moderation.php" aria-label="Removed posts" title="Removed posts"><span class="sidebar-action-icon" aria-hidden="true">&#9878;</span></a><?php endif; ?>
                 </nav>
             </aside>

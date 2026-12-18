@@ -221,6 +221,7 @@ header('Referrer-Policy: no-referrer');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="../assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/../assets/images/nexusspace-favicon.png') ?>">
     <style><?= $baseCss ?></style>
     <style><?= $simpleCss ?></style>
     <style><?= $customCss ?></style>

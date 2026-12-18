@@ -627,6 +627,7 @@ if ($selectedFriend) {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/png" href="../assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/../assets/images/nexusspace-favicon.png') ?>">
     <title>Messages &middot; NexusSpace</title>
     <script src="../assets/js/site-theme.js?v=<?= filemtime(__DIR__ . '/../assets/js/site-theme.js') ?>"></script>
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
@@ -637,7 +638,7 @@ if ($selectedFriend) {
     <main class="messages-page<?= $selectedFriend ? ' has-selected-conversation' : '' ?>" data-messages-page>
         <section class="messages-sidebar" aria-label="Messages navigation">
             <header class="messages-sidebar-header">
-                <a class="messages-dashboard-link" href="../index.php" aria-label="Back to dashboard" title="Back to dashboard">&larr;</a>
+                <a class="messages-dashboard-link" href="../index.php" aria-label="Back to dashboard" title="Back to dashboard"><img src="../assets/images/nexusspace-favicon.png?v=<?= filemtime(__DIR__ . '/../assets/images/nexusspace-favicon.png') ?>" alt="" width="24" height="24"></a>
                 <h1>Messages</h1>
             </header>
             <div class="conversation-search">
